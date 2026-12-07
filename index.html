@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lernradio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0c1220">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ruhiger Beifahrer, klar und freundlich, für Blicke von zwei Sekunden
+   IDEA: ein Autoradio für Vokabeln, große Tasten, ein Display, das man nur anschauen muss, wenn man will
+   PICTURE: das Display mit dem aktuellen Begriff, groß, darunter die Laufleiste
+   COLOUR and TYPE: tiefes Nachtblau, warmes Display-Licht in Orange, Atkinson Hyperlegible
+   LAYOUT: eine Spalte, Display oben, Modus-Tasten, Steuer-Tasten, Einstellungen zuletzt */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0c1220);--panel:light-dark(#ffffff,#141c2e);--ink:light-dark(#0c1220,#eef1f6);--mute:light-dark(#4a5568,#9aa6bd);--line:light-dark(#d5dbe6,#26314a);--acc:#ff8a1f;--acc-ink:#1a0e00;--ok:light-dark(#11804a,#4ad38b);--bad:light-dark(#b42318,#ff7a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:16px max(4vw,14px) 48px}
+h1{font-size:clamp(26px,6vw,36px);line-height:1.05;margin:6px 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 16px}
+.screen{background:#05080f;color:#ffe2c2;border-radius:22px;padding:22px 20px 18px;min-height:250px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 0 0 2px #1d273d,0 10px 30px #0004}
+.screen .tag{font-size:14px;color:#ffb46b;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.screen .term{font-size:clamp(34px,9vw,54px);line-height:1.05;font-weight:700;color:var(--acc);overflow-wrap:anywhere}
+.screen .txt{font-size:18px;color:#f3e6d8;min-height:3em}
+.screen .heard{font-size:15px;color:#9fb3d9;min-height:1.4em}
+.bar{height:8px;background:#1d273d;border-radius:8px;overflow:hidden;margin-top:auto}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.modes button{min-height:84px;text-align:left;padding:12px 14px;border-radius:16px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+.modes button b{display:block;font-size:19px}
+.modes button span{font-size:14px;color:var(--mute)}
+.modes button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.ctrl{display:grid;grid-template-columns:1fr 2fr 1fr;gap:10px}
+.ctrl button{min-height:96px;border-radius:20px;border:0;font:700 20px/1.1 inherit;font-family:inherit;cursor:pointer;background:var(--panel);color:var(--ink);box-shadow:0 0 0 2px var(--line) inset}
+.ctrl #play{background:var(--acc);color:var(--acc-ink);box-shadow:none;font-size:26px}
+.ctrl svg{width:34px;height:34px;display:block;margin:0 auto 4px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.rate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.rate button{min-height:64px;border-radius:16px;border:0;font:700 18px inherit;font-family:inherit;cursor:pointer;color:#fff}
+.rate .y{background:var(--ok)}.rate .n{background:var(--bad)}
+.rate[hidden]{display:none}
+details{background:var(--panel);border-radius:16px;padding:4px 16px;margin-top:16px;border:1px solid var(--line)}
+summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.set{display:grid;gap:14px;padding:6px 0 16px}
+.set label{display:grid;gap:4px;font-size:15px}
+.set input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+.chk{display:flex!important;align-items:center;gap:10px!important;min-height:44px}
+.chk input{width:26px;height:26px;accent-color:var(--acc)}
+.cats{display:flex;flex-wrap:wrap;gap:8px}
+.note{font-size:14px;color:var(--mute)}
+.list{columns:2 240px;gap:24px;padding:0 0 12px;margin:0}
+.list li{break-inside:avoid;list-style:none;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.list b{display:block}
+.modes .wide{grid-column:1/-1}
+#prac{display:none;margin-top:4px}
+body.p #prac{display:block}body.p .ctrl,body.p #rate{display:none!important}
+.pbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pbtns button,.ans button{min-height:80px;border-radius:18px;border:0;font:700 18px/1.2 inherit;font-family:inherit;cursor:pointer;background:var(--panel);color:var(--ink);box-shadow:0 0 0 2px var(--line) inset;padding:10px}
+.pbtns button[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc) inset}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.ans textarea{grid-column:1/-1;min-height:110px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font:17px/1.45 inherit;font-family:inherit;padding:12px}
+.ans #mic{background:var(--acc);color:var(--acc-ink);box-shadow:none;font-size:22px}
+.ans #mic.on{background:var(--bad);color:#fff}
+.fb{background:var(--panel);border-radius:16px;padding:14px 16px;margin-top:10px;border:1px solid var(--line);white-space:pre-line}
+.fb:empty{display:none}
+.wf{--wb:#fff;--wi:#1b2333;--wl:#e3e7ef;--wm:#f4f6fa;background:var(--wb);color:var(--wi);border-radius:14px;overflow:hidden;margin-top:12px;font-size:12px;line-height:1.3;border:1px solid var(--line);position:relative;min-height:220px}
+.wf.dk{--wb:#121826;--wi:#e7ecf5;--wl:#2a3550;--wm:#1a2236}
+.whd{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:var(--wm);border-bottom:1px solid var(--wl);flex-wrap:wrap}
+.whd span{display:flex;gap:8px;flex-wrap:wrap;opacity:.8}.whd i{font-style:normal}
+.wmain{display:flex;min-height:150px}.wmain.r{flex-direction:row-reverse}
+.wsb{width:28%;max-width:150px;background:var(--wm);padding:10px;border-inline:1px solid var(--wl);display:grid;align-content:start;gap:6px}
+.wsb div{padding:4px 6px;border-radius:6px}.wsb div:first-child{background:var(--wa);color:#111}
+.wcont{flex:1;padding:10px;display:grid;gap:10px;align-content:start}
+.wbc{opacity:.7}.whero{background:var(--wa);color:#111;border-radius:10px;padding:16px 12px}.whero b{font-size:16px;display:block}
+.wtabs{display:flex;gap:4px;border-bottom:1px solid var(--wl);flex-wrap:wrap}.wtabs span{padding:4px 8px}.wtabs span:first-child{border-bottom:2px solid var(--wa);font-weight:700}
+.wsec h4{margin:0 0 6px;font-size:13px}
+.wgrid{display:grid;gap:6px}
+.wcard,.wtile{border:1px solid var(--wl);border-radius:8px;padding:8px;background:var(--wb);box-shadow:0 1px 3px #0002;display:grid;gap:3px;position:relative}
+.wtile{aspect-ratio:1;place-content:center;text-align:center}
+.wcard small{opacity:.7}
+.wb{position:absolute;top:-7px;right:6px;background:var(--wa);color:#111;border-radius:9px;padding:0 6px;font-style:normal;font-size:10px}
+.wbtn{display:inline-block;background:var(--wa);color:#111;border-radius:8px;padding:6px 10px;text-align:center}
+.wchip{display:inline-block;border:1px solid var(--wl);border-radius:20px;padding:3px 10px}
+.win{display:block;border:1px solid var(--wl);border-radius:6px;padding:6px;opacity:.7}
+.wtg{width:26px;height:14px;border-radius:8px;background:var(--wa);display:block}
+.wsl{height:4px;background:var(--wl);border-radius:3px;display:block}.wsl i{display:block;width:60%;height:100%;background:var(--wa)}
+.wtab{width:100%;border-collapse:collapse}.wtab td{border-bottom:1px solid var(--wl);padding:4px}
+.wacc{border:1px solid var(--wl);border-radius:6px;padding:5px 8px;margin-bottom:4px}
+.wft{padding:8px 12px;border-top:1px solid var(--wl);background:var(--wm);opacity:.8}
+.wmod{position:absolute;inset:0;background:#0008;display:grid;place-items:center}.wmod div{background:var(--wb);border-radius:10px;padding:14px;max-width:70%;box-shadow:0 8px 24px #0006}
+.wtoast{position:absolute;bottom:10px;right:10px;background:var(--wi);color:var(--wb);border-radius:8px;padding:6px 10px}
+@media(max-width:420px){.ctrl button{min-height:84px;font-size:17px}.modes button{min-height:76px}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+.prof{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin-bottom:14px}
+.prof h2{font-size:17px;margin:0 0 8px}
+.pre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pre button,.tg button{min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px/1.15 inherit;font-family:inherit;cursor:pointer;padding:6px}
+.pre button small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+.pre button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.tg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.tg button{min-height:48px;font-weight:400}
+.tg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:700}
+.tg button[aria-pressed=false]{text-decoration:line-through;color:var(--mute)}
+.pinfo{font-size:14px;color:var(--mute);margin:8px 0 0}
+.modes button[hidden],.pbtns button[hidden],.ans [hidden]{display:none}
+.pbtns{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important}
+#mc{display:none;grid-template-columns:1fr;gap:10px;margin-top:12px}
+#mc.on{display:grid}
+#mc button{min-height:64px;border-radius:16px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font:17px/1.3 inherit;font-family:inherit;text-align:left;padding:10px 14px;cursor:pointer}
+#mc button.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 20%,var(--panel))}
+#mc button.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--panel))}
+body.car .ans #mic{min-height:150px;font-size:28px}
+body.car .screen .txt{display:none}
+@media(max-width:520px){.pre{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hud{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.hud>div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:grid;align-content:center}
+.hud b{font-size:20px;line-height:1.1}.hud small{font-size:13px;color:var(--mute)}
+.xpb{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:4px 0 2px}.xpb i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.pop{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--acc);color:var(--acc-ink);font-weight:700;border-radius:30px;padding:10px 18px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:9;max-width:90vw;text-align:center}
+.pop.on{opacity:1;transform:translateX(-50%) translateY(6px)}
+#badges li.off{opacity:.45}
+@media(max-width:520px){.hud{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){.pop{transition:none}}
+main{display:flex;flex-direction:column}
+.colL,.colR{display:contents}
+main h1{order:1}main .sub{order:2}.prof{order:3}.hud{order:4}.screen{order:5}#mc{order:6}.modes{order:7}.ctrl{order:8}#rate{order:9}#prac{order:10}main details{order:11}
+@media(min-width:1024px){
+ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:0 32px;max-width:1240px;align-items:start}
+ .colL,.colR{display:block}
+ .colR{position:sticky;top:16px;padding-top:24px}
+ .colR .screen{min-height:320px}
+ .modes{margin-top:0}
+ .colR .ctrl,.colR #mc{margin-top:12px}
+}
+</style>
+</head>
+
+<body>
+<main>
+<div class="colL">
+<h1>Lernradio</h1>
+<p class="sub" id="sub">Fachbegriffe für Webseiten und Dashboards lernen: im Auto nur mit Ohren und Stimme, am Handy auch ganz leise.</p>
+
+<section class="prof" aria-label="Profil">
+  <h2>Wo bist du gerade?</h2>
+  <div class="pre" id="pre">
+    <button data-p="car">Im Auto<small>hören und sprechen</small></button>
+    <button data-p="quiet">Leise<small>nur lesen und tippen</small></button>
+    <button data-p="phones">Kopfhörer<small>hören und tippen</small></button>
+    <button data-p="home">Zuhause<small>alles geht</small></button>
+  </div>
+  <div class="tg" id="tg">
+    <button data-k="hear">Hören</button>
+    <button data-k="speak">Sprechen</button>
+    <button data-k="see">Hinschauen</button>
+  </div>
+  <p class="pinfo" id="pinfo"></p>
+  <p class="pinfo" id="sync">Dein Fortschritt wird auf diesem Gerät gespeichert.</p>
+</section>
+
+<section class="hud" aria-label="Fortschritt">
+  <div><b id="hLvl">Level 1</b><div class="xpb"><i id="hXp"></i></div><small id="hXpT">0 XP</small></div>
+  <div><b id="hStreak">0</b><small>Tage in Folge</small></div>
+  <div><b id="hMast">0/0</b><small>gemeistert</small></div>
+  <div><b id="hCombo">0</b><small>Treffer am Stück</small></div>
+</section>
+<div class="pop" id="pop" aria-live="polite"></div>
+
+
+
+
+
+<div class="modes" role="group" aria-label="Modus">
+  <button data-m="learn" aria-pressed="true"><b>1 · Erklären</b><span>Jeder Begriff ausführlich mit Beispiel</span></button>
+  <button data-m="t2d" aria-pressed="false"><b>2 · Was ist das?</b><span>Du bekommst den Begriff und erklärst ihn</span></button>
+  <button data-m="d2t" aria-pressed="false"><b>3 · Wie heißt das?</b><span>Du bekommst die Beschreibung und nennst den Begriff</span></button>
+  <button data-m="mix" aria-pressed="false"><b>4 · Gemischt</b><span>Beide Richtungen durcheinander</span></button>
+  <button data-m="ab" aria-pressed="false"><b>5 · Abkürzungen</b><span>Wofür steht das, und wie spricht man es aus?</span></button>
+  <button data-m="cmp" aria-pressed="false"><b>6 · Abwägen</b><span>Mehrere Wege, Vor- und Nachteile</span></button>
+  <button data-m="ai" aria-pressed="false" class="wide"><b>7 · Übung mit KI</b><span>Seiten beschreiben wie ein Profi, und die KI zeichnet, was du beschreibst</span></button>
+</div>
+
+
+
+
+
+
+<details>
+  <summary>Einstellungen</summary>
+  <div class="set">
+    <label>Sprechtempo: <span id="rateV">1,0</span>
+      <input type="range" id="rateIn" min="0.7" max="1.4" step="0.05" value="1"></label>
+    <label>Bedenkzeit zum Antworten: <span id="pauseV">6</span> Sekunden
+      <input type="range" id="pauseIn" min="3" max="15" step="1" value="6"></label>
+    <label class="chk"><input type="checkbox" id="loopIn" checked> Am Ende von vorne beginnen</label>
+    <label class="chk"><input type="checkbox" id="allIn"> Alle Schwierigkeitsstufen sofort freischalten (sonst wachsen sie mit dir mit)</label>
+    <label>Lernthema <select id="deckIn" style="min-height:44px;font:16px inherit;font-family:inherit"></select></label>
+    <div><div style="font-size:15px;margin-bottom:6px">Themen</div><div class="cats" id="cats"></div></div>
+    <label>Stimme <select id="voiceIn" style="min-height:44px;font:16px inherit;font-family:inherit"></select></label>
+    <p class="note">Tipp für das Auto: Handy per Bluetooth koppeln und den Bildschirm anlassen. Wenn das Handy sperrt, stoppt die Sprachausgabe. Ich versuche, die Sperre automatisch zu verhindern.</p>
+  </div>
+</details>
+
+<details>
+  <summary>Abzeichen</summary>
+  <ul class="list" id="badges"></ul>
+</details>
+
+<details>
+  <summary>Fortschritt sichern und übertragen</summary>
+  <div class="set">
+    <p class="note" style="margin:0">Auf claude.ai speichert das Lernradio deinen Stand automatisch in deinem Claude-Konto, also auf Handy und PC gleich. Für die Offline-Datei oder als Sicherung kannst du hier einen Code kopieren und woanders einfügen.</p>
+    <textarea id="codeIn" style="min-height:90px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:13px/1.3 monospace;padding:10px" placeholder="Hier erscheint dein Code, oder füge einen ein."></textarea>
+    <div class="pbtns" style="grid-template-columns:1fr 1fr!important"><button id="codeOut">Code erzeugen und kopieren</button><button id="codeLoad">Code laden</button></div>
+    <p class="note" id="codeNote"></p>
+  </div>
+</details>
+
+<details id="ghBox">
+  <summary>Automatisch abgleichen (eigene App)</summary>
+  <div class="set">
+    <p class="note" style="margin:0">Für die installierte App ohne Claude-Login: Dein Stand wird privat in deinem GitHub-Konto gespeichert und auf allen Geräten automatisch abgeglichen. Du brauchst einmal einen GitHub-Schlüssel mit dem Recht „gist“ (Anleitung in INSTALLIEREN.md) und gibst ihn auf jedem Gerät ein.</p>
+    <label>GitHub-Schlüssel <input type="password" id="ghIn" autocomplete="off" style="min-height:44px;font:16px inherit;font-family:inherit;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px"></label>
+    <div class="pbtns" style="grid-template-columns:1fr 1fr!important"><button id="ghOn">Verbinden</button><button id="ghOff">Trennen</button></div>
+    <p class="note" id="ghNote"></p>
+  </div>
+</details>
+
+<details>
+  <summary>Eigenes Lernthema hinzufügen</summary>
+  <div class="set">
+    <p class="note" style="margin:0">Eine Zeile pro Begriff: <b>Begriff ; kurze Bedeutung ; ausführliche Erklärung (optional) ; Gruppe (optional)</b>. Die erste Zeile ist der Name des Themas. Oder füge ein Thema im JSON-Format aus der Anleitung ein.</p>
+    <textarea id="impIn" style="min-height:140px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:15px/1.4 inherit;font-family:inherit;padding:10px" placeholder="Englisch Grundwortschatz
+apple ; der Apfel
+to remember ; sich erinnern ; Ich erinnere mich an etwas. ; Verben"></textarea>
+    <div class="pbtns" style="grid-template-columns:1fr 1fr!important"><button id="impBtn">Thema speichern</button><button id="delBtn">Aktuelles Thema löschen</button></div>
+    <p class="note" id="impNote"></p>
+  </div>
+</details>
+
+<details>
+  <summary>Alle Begriffe zum Nachlesen</summary>
+  <ul class="list" id="list"></ul>
+</details>
+</div>
+<div class="colR">
+<section class="screen" aria-live="polite">
+  <div class="tag"><span id="sMode">Erklären</span><span id="sCount">bereit</span></div>
+  <div class="term" id="sTerm">Bereit?</div>
+  <div class="txt" id="sTxt">Wähle dein Profil und einen Modus, dann tippe auf Start. Für den Anfang empfehle ich „Erklären“: Ich gehe alle Begriffe einmal wie in einem Podcast mit dir durch.</div>
+  <div class="heard" id="sHeard"></div>
+  <div class="bar"><i id="sBar"></i></div>
+</section>
+<div id="mc" role="group" aria-label="Antworten"></div>
+<div class="ctrl">
+  <button id="prev" aria-label="Zurück"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>Zurück</button>
+  <button id="play"><svg id="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg><span id="playL">Start</span></button>
+  <button id="next" aria-label="Weiter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>Weiter</button>
+</div>
+<div class="rate" id="rate" hidden>
+  <button class="y" id="gotIt">Gewusst</button>
+  <button class="n" id="again">Nochmal üben</button>
+</div>
+<section id="prac" aria-label="Übung mit KI">
+  <div class="pbtns">
+    <button id="pW" data-x="see">Was siehst du hier?<br><span style="font-weight:400;font-size:14px">Ich zeige dir eine Seite, du beschreibst sie mit Fachbegriffen</span></button>
+    <button id="pL" data-x="lay">Übersetze in Fachsprache<br><span style="font-weight:400;font-size:14px">Ich beschreibe eine Seite in Alltagssprache, du sagst es wie ein Profi</span></button>
+    <button id="pD" data-x="draw">Ich zeichne<br><span style="font-weight:400;font-size:14px">Du beschreibst eine Seite, ich zeichne sie und sage, was ich verstanden habe</span></button>
+  </div>
+  <div class="ans">
+    <textarea id="ansIn" placeholder="Deine Beschreibung. Tippe aufs Mikrofon und sprich einfach los, oder tippe hier."></textarea>
+    <button id="mic">Sprechen</button>
+    <button id="send">Fertig, prüfen</button>
+  </div>
+  <div class="fb" id="fb"></div>
+  <div id="wf"></div>
+</section>
+</div>
+</main>
+
+<script>
+{
+/* ===== LERNTHEMEN (Decks) =====
+   Karte: [Gruppe, Begriff, [gesprochene Varianten], kurze Bedeutung, ausführliche Erklärung]
+   Neues Thema: weiteres Objekt in BUILTIN anlegen, oder in der App unter „Eigenes Lernthema hinzufügen“ einfügen. */
+const BUILTIN=[{id:"design",title:"Design-Begriffe für Webseiten und Dashboards",ai:true,
+ cats:{L:"Aufbau der Seite",B:"Bausteine",A:"Einheitliches Aussehen",S:"Bedienung und Technik"},
+ cards:[
+["L","Layout",["leiaut","layout"],"die Grundaufteilung einer Seite","Das Layout ist der Bauplan einer Seite. Es legt fest, wo was sitzt: oben der Kopf, links die Navigation, in der Mitte der Inhalt. Wenn du sagst, das Layout soll zweispaltig sein, weiß jeder, was gemeint ist.",1],
+["L","Sidebar",["seitenleiste","seitbar","sidebar"],"die Seitenleiste links oder rechts, meist mit der Navigation","Die Sidebar, auf Deutsch Seitenleiste, ist eine schmale Spalte am Rand, meistens links. Dort stehen oft die Links zu den Unterseiten, zum Beispiel Wohnzimmer, Küche, Garten. In Home Assistant ist das die Leiste links mit Übersicht, Energie und Einstellungen.",1],
+["L","Header",["kopfbereich","kopfzeile","header"],"der Kopfbereich oben auf der Seite","Der Header ist der Kopfbereich ganz oben. Dort stehen meist der Titel, ein Logo und manchmal Knöpfe wie Suche oder Einstellungen. Man erkennt ihn daran, dass er auf jeder Unterseite gleich aussieht.",1],
+["L","Footer",["fußbereich","fusszeile","fußzeile","footer"],"der Fußbereich ganz unten","Der Footer ist der Fußbereich ganz unten auf einer Seite. Dort stehen typischerweise kleinere Infos wie Impressum, Version oder Kontakt. Er ist das Gegenstück zum Header.",1],
+["L","Navigation",["menü","navi","navigation"],"die Links oder das Menü zu den Unterseiten","Die Navigation, auch Menü genannt, sind alle Links, mit denen man zwischen den Unterseiten wechselt. Sie kann in der Sidebar stehen, im Header als Leiste oder auf dem Handy hinter einem Hamburger-Menü versteckt sein.",1],
+["L","Grid",["raster","grid","gritt"],"ein Raster, das Inhalte in Spalten und Zeilen anordnet","Ein Grid, auf Deutsch Raster, ordnet Inhalte in Spalten und Zeilen an, wie ein Schachbrett. Zum Beispiel drei Karten nebeneinander und darunter die nächsten drei. Das sorgt dafür, dass alles ordentlich auf Linie steht.",1],
+["L","Spalten-Layout",["spaltenlayout","zweispaltig","dreispaltig","spalten"],"die Aufteilung in Spalten, etwa zweispaltig mit Sidebar links und Inhalt rechts","Ein Spalten-Layout beschreibt, in wie viele Spalten die Seite geteilt ist. Zweispaltig heißt zum Beispiel: links schmal die Sidebar, rechts breit der Inhalt. Dreispaltig wäre Navigation, Inhalt und rechts noch eine Infospalte.",1],
+["L","Responsive",["responsiv","responsive"],"passt sich automatisch an Handy, Tablet und PC an","Responsive heißt, die Seite passt sich automatisch an die Bildschirmgröße an. Auf dem PC stehen vielleicht vier Karten nebeneinander, auf dem Handy nur eine untereinander. Für ein Smart-Home-Dashboard ist das wichtig, weil man es oft am Handy öffnet.",1],
+["L","Container",["behälter","container"],"ein unsichtbarer Rahmen, der Inhalte zusammenfasst und begrenzt","Ein Container ist ein unsichtbarer Kasten, der Inhalte zusammenhält. Oft begrenzt er die Breite, damit Text auf einem großen Monitor nicht über die ganze Breite läuft. Man sagt etwa: Der Inhalt sitzt in einem zentrierten Container mit maximal tausend Pixel Breite.",2],
+["L","Hero-Bereich",["hero","heldenbereich","hero bereich"],"der große Eingangsbereich ganz oben mit Bild oder großer Überschrift","Der Hero-Bereich ist der große, auffällige Block ganz oben auf einer Startseite, oft mit großem Bild und großer Überschrift. Er ist der erste Eindruck. Auf einem Dashboard könnte das eine große Begrüßung mit Uhrzeit und Wetter sein.",2],
+["L","Breakpoint",["umbruchpunkt","breakpoint"],"die Bildschirmbreite, ab der sich das Layout umstellt","Ein Breakpoint ist eine bestimmte Bildschirmbreite, an der sich das Layout umstellt. Zum Beispiel: unter sechshundert Pixel Breite rutscht die Sidebar nach oben und die Karten stehen untereinander. Breakpoints machen eine Seite responsive.",3],
+["L","Sticky",["klebend","fixiert","sticky","stickie"],"ein Element, das beim Scrollen an seiner Stelle kleben bleibt","Sticky heißt klebend. Ein sticky Header bleibt beim Herunterscrollen oben am Bildschirm hängen, statt mit wegzuscrollen. So hat man die Navigation immer im Blick.",2],
+["L","Viewport",["sichtbereich","viewport"],"der sichtbare Bereich des Bildschirms im Browser","Der Viewport ist der Teil der Seite, den man gerade sieht, also das Browserfenster. Alles darunter muss man erst hinscrollen. Man sagt etwa: Die wichtigsten Infos sollen im ersten Viewport sichtbar sein.",3],
+["B","Karte",["card","kard","karte"],"ein Kasten mit zusammengehörigem Inhalt, zum Beispiel ein Gerät oder ein Raum","Eine Karte, englisch Card, ist ein abgegrenzter Kasten mit Inhalt, der zusammengehört. Zum Beispiel eine Karte fürs Wohnzimmer mit Temperatur, Licht und Rollladen. Home Assistant baut seine Dashboards komplett aus solchen Karten.",1],
+["B","Kachel",["tile","teil","kachel"],"kleine, gleich große Karten im Raster","Eine Kachel, englisch Tile, ist eine kleine Karte, meistens quadratisch und alle gleich groß. Viele Kacheln nebeneinander ergeben ein Raster, wie Fliesen an der Wand. Typisch für Schalter: eine Kachel pro Lampe.",1],
+["B","Tabelle",["table","tabelle"],"Inhalte in Zeilen und Spalten, gut für Listen wie Gerätelisten","Eine Tabelle zeigt Daten in Zeilen und Spalten. Jede Zeile ist zum Beispiel ein Gerät, und die Spalten sind Name, Raum, Status und Batterie. Gut, wenn man viele Dinge vergleichen will.",1],
+["B","Akkordeon",["accordion","aufklappbar","akkordeon"],"aufklappbare Abschnitte, von denen man einen öffnet und die anderen zu bleiben","Ein Akkordeon besteht aus mehreren Abschnitten, die man einzeln auf- und zuklappen kann, wie die Falten einer Ziehharmonika. Man sieht erst nur die Überschriften und klappt auf, was einen interessiert. Spart Platz.",1],
+["B","Tabs",["reiter","registerkarten","taps","tabs"],"Reiter, mit denen man zwischen mehreren Ansichten umschaltet","Tabs oder Reiter sind wie die Registerkarten in einem Ordner. Oben stehen mehrere Beschriftungen, zum Beispiel Licht, Heizung, Sicherheit, und ein Tipp schaltet die Ansicht darunter um. Es ist immer nur eine Ansicht sichtbar.",1],
+["B","Badge",["bätsch","bädsch","etikett","badge","batch"],"ein kleines Etikett, zum Beispiel online oder offline","Ein Badge, gesprochen Bätsch, ist ein kleines Etikett oder Abzeichen. Zum Beispiel ein grünes Schildchen mit online oder ein roter Kreis mit der Zahl drei für drei Meldungen. Badges zeigen einen Status auf einen Blick.",1],
+["B","Icon",["symbol","eikon","icon"],"ein kleines Symbol","Ein Icon ist ein kleines Symbol, zum Beispiel eine Glühbirne für Licht oder ein Thermometer für Temperatur. Icons helfen, Dinge schneller zu erkennen als mit Text allein.",1],
+["B","Breadcrumb",["brotkrumen","brotkrümel","pfadanzeige","breadcrumb","bredkrams"],"die Pfadanzeige wie Start, Wohnzimmer, Licht","Breadcrumb heißt Brotkrume, wie bei Hänsel und Gretel. Es ist die Pfadanzeige, die zeigt, wo man gerade ist: Start, dann Wohnzimmer, dann Licht. Jeder Teil ist anklickbar, so kommt man schnell zurück.",1],
+["B","Button",["knopf","schaltfläche","batten","button"],"ein Knopf, der eine Aktion auslöst","Ein Button ist ein Knopf auf dem Bildschirm, der etwas auslöst, zum Beispiel Licht an oder Speichern. Man unterscheidet oft einen Haupt-Button in der Akzentfarbe und Neben-Buttons, die zurückhaltender aussehen.",2],
+["B","Modal",["dialog","popup","pop up","modal"],"ein Fenster, das sich über die Seite legt und erst geschlossen werden muss","Ein Modal ist ein Fenster, das sich über die Seite legt, der Hintergrund wird meist abgedunkelt. Man muss es erst schließen oder bestätigen, bevor man weitermachen kann. Zum Beispiel: Wirklich alle Lichter ausschalten? Ja oder Nein.",2],
+["B","Dropdown",["ausklappliste","auswahlliste","drop down","dropdown"],"eine Liste, die sich beim Antippen nach unten aufklappt","Ein Dropdown ist ein Auswahlfeld, das beim Antippen eine Liste nach unten aufklappt. Man wählt einen Eintrag aus, und die Liste klappt wieder zu. Zum Beispiel die Auswahl eines Raums.",2],
+["B","Toggle",["schalter","kippschalter","toggel","toggle"],"ein Schalter für an und aus","Ein Toggle ist ein Schiebeschalter für genau zwei Zustände: an oder aus. Er sieht aus wie ein kleiner Lichtschalter. In einem Smart Home ist das der Klassiker für Lampen und Steckdosen.",2],
+["B","Slider",["schieberegler","schieber","slaider","slider"],"ein Schieberegler für Werte wie Helligkeit oder Lautstärke","Ein Slider ist ein Schieberegler. Man zieht einen Punkt auf einer Linie hin und her und stellt damit einen Wert ein, zum Beispiel die Helligkeit einer Lampe von null bis hundert Prozent oder die Position eines Rollladens.",2],
+["B","Tooltip",["hinweis","info blase","tultip","tooltip"],"ein kleiner Hinweistext, der beim Darüberfahren erscheint","Ein Tooltip ist ein kleiner Erklärtext, der erscheint, wenn man mit der Maus über etwas fährt oder es lange drückt. Zum Beispiel bei einem Icon: zuletzt aktualisiert vor fünf Minuten.",2],
+["B","Toast",["benachrichtigung","tost","toast"],"eine kurze Meldung, die kurz auftaucht und von allein verschwindet","Ein Toast ist eine kurze Meldung, die am Rand kurz hochploppt, wie Toast aus dem Toaster, und nach ein paar Sekunden von selbst verschwindet. Zum Beispiel: Automation gespeichert.",2],
+["B","Formular",["form","formular"],"eine Sammlung von Eingabefeldern, die man ausfüllt und abschickt","Ein Formular ist eine Gruppe von Eingabefeldern, die man ausfüllt und dann absendet, etwa um eine neue Automation anzulegen: Name, Auslöser, Aktion, Speichern.",2],
+["B","Eingabefeld",["textfeld","input","eingabe"],"ein Feld, in das man Text oder Zahlen tippt","Ein Eingabefeld, englisch Input, ist ein Kästchen, in das man etwas eintippt, zum Beispiel einen Namen oder eine Temperatur. Der graue Beispieltext darin, bevor man tippt, heißt Placeholder.",2],
+["B","Checkbox",["kontrollkästchen","häkchen","checkbox","tschekbox"],"ein Kästchen zum Abhaken, mehrere gleichzeitig möglich","Eine Checkbox ist ein kleines Kästchen zum Abhaken. Man kann mehrere gleichzeitig anhaken, zum Beispiel welche Räume eine Automation betreffen soll.",2],
+["B","Radio-Button",["optionsfeld","radiobutton","radio button","radio"],"runde Auswahlpunkte, von denen nur einer gewählt sein kann","Radio-Buttons sind runde Auswahlpunkte, bei denen immer nur einer gewählt sein kann, wie die Senderknöpfe an alten Radios. Zum Beispiel Modus: Heizen, Kühlen oder Aus.",2],
+["B","Hamburger-Menü",["hamburger","burger menü","hamburgermenü","burger"],"das Symbol mit drei Strichen, hinter dem sich das Menü versteckt","Das Hamburger-Menü ist das Symbol mit drei waagerechten Strichen, das wie ein Burger aussieht. Tippt man darauf, klappt die Navigation auf. Vor allem auf dem Handy, wo kein Platz für eine Sidebar ist.",2],
+["B","Fortschrittsbalken",["progress bar","progressbar","ladebalken","fortschrittsbalken"],"ein Balken, der zeigt, wie weit etwas ist","Ein Fortschrittsbalken, englisch Progress Bar, ist ein Balken, der sich füllt und zeigt, wie weit etwas ist. Zum Beispiel der Akkustand eines Saugroboters oder der Fortschritt eines Updates.",2],
+["B","Spinner",["ladekreis","lade symbol","spinner"],"das drehende Lade-Symbol","Ein Spinner ist das sich drehende Kreis-Symbol, das zeigt: Ich lade gerade, bitte warten. Anders als der Fortschrittsbalken verrät er nicht, wie lange es noch dauert.",2],
+["B","Widget",["widget","wiedschet","widschet"],"ein kleiner, eigenständiger Baustein mit einer Funktion, etwa Wetter oder Uhr","Ein Widget ist ein kleiner, eigenständiger Baustein mit einer bestimmten Aufgabe, zum Beispiel eine Uhr, das Wetter oder ein Stromzähler. Auf dem Handy-Startbildschirm kennst du Widgets bestimmt schon.",2],
+["B","Dashboard",["übersichtsseite","armaturenbrett","dashboard","däschbord"],"eine Übersichtsseite, die viele Infos auf einen Blick zeigt","Dashboard heißt eigentlich Armaturenbrett, wie im Auto, in dem du gerade sitzt. Gemeint ist eine Übersichtsseite, die alle wichtigen Infos auf einen Blick zeigt. Genau so etwas baust du für dein Home Assistant.",2],
+["B","Avatar",["profilbild","avatar"],"ein kleines rundes Profilbild","Ein Avatar ist ein kleines, meist rundes Bild einer Person, zum Beispiel oben rechts im Header. In Home Assistant sieht man so, wer gerade zu Hause ist.",2],
+["B","Chip",["schip","tschip","chip"],"ein kleines, abgerundetes Element zum Filtern oder Auswählen","Ein Chip ist ein kleines, abgerundetes Element, ähnlich wie ein Badge, aber antippbar. Zum Beispiel eine Reihe von Chips oben: Alle, Licht, Heizung, und man tippt einen an, um zu filtern.",2],
+["A","Design-System",["designsystem","styleguide","stylegeid","design system"],"feste Regeln und Bausteine, damit alles überall gleich aussieht","Ein Design-System ist das Regelwerk für das Aussehen: welche Farben, welche Schrift, welche Abstände, wie ein Button aussieht, wie eine Karte aussieht. Wer sich daran hält, bekommt überall einen einheitlichen Look. Genau das, was du dir für deine Unterseiten wünschst.",1],
+["A","Template",["vorlage","templeit","template"],"eine Seitenvorlage, die jede Unterseite nutzt","Ein Template ist eine Vorlage. Man baut den Rahmen einer Seite einmal, also Header, Sidebar, Footer, und jede Unterseite füllt nur noch den Inhalt ein. So sehen alle Seiten gleich aufgebaut aus.",1],
+["A","Farbpalette",["farben","palette","farbpalette"],"die festgelegten Farben eines Designs","Die Farbpalette ist die feste Auswahl an Farben, die ein Design benutzt. Meist eine Hintergrundfarbe, eine Textfarbe, eine Primärfarbe und eine Akzentfarbe, dazu Grün für OK und Rot für Fehler.",1],
+["A","Primärfarbe",["hauptfarbe","primary","primärfarbe"],"die Hauptfarbe eines Designs","Die Primärfarbe ist die Hauptfarbe, die das Design prägt, zum Beispiel ein bestimmtes Blau. Sie taucht in wichtigen Elementen auf, etwa im Header oder bei Haupt-Buttons.",2],
+["A","Akzentfarbe",["accent","akzent","akzentfarbe"],"eine auffällige Farbe, die Wichtiges hervorhebt","Die Akzentfarbe ist die auffällige Farbe, sparsam eingesetzt, damit Wichtiges hervorsticht. Zum Beispiel Orange für den Knopf, auf den man drücken soll, oder für eingeschaltete Lampen.",2],
+["A","Typografie",["schrift","schriftart","typographie","typografie"],"Schriftart, Schriftgrößen und Überschriften-Ebenen","Typografie umfasst alles rund um Schrift: welche Schriftart, welche Größen, wie fett, wie viel Zeilenabstand. Eine gute Typografie sorgt dafür, dass man sofort sieht, was Überschrift und was normaler Text ist.",1],
+["A","Überschriften-Ebenen",["h1","h eins","überschriften","überschrift","überschriftenebenen"],"die Rangordnung der Überschriften, H1, H2, H3","Überschriften haben Ebenen: H1 ist die größte, der Titel der Seite, H2 sind die Abschnitte, H3 die Unterabschnitte. Wie bei einem Buch: Buchtitel, Kapitel, Unterkapitel.",2],
+["A","Abstände",["spacing","abstand","abstände"],"der Platz zwischen und in den Elementen, Spacing","Abstände, englisch Spacing, sind der Leerraum zwischen den Elementen. Einheitliche Abstände lassen eine Seite ruhig und aufgeräumt wirken. Unterschieden wird zwischen Innenabstand und Außenabstand.",1],
+["A","Padding",["innenabstand","pedding","padding"],"der Innenabstand zwischen Rand und Inhalt eines Kastens","Padding ist der Innenabstand: der Platz zwischen dem Rand einer Karte und dem Text darin. Ohne Padding klebt der Text direkt am Rand.",3],
+["A","Margin",["außenabstand","mardschin","margin"],"der Außenabstand zwischen einem Kasten und seinen Nachbarn","Margin ist der Außenabstand: der Platz außen um eine Karte herum, also der Abstand zur nächsten Karte. Merkhilfe: Padding ist innen gepolstert, Margin ist der Rand drumherum.",3],
+["A","Weißraum",["whitespace","white space","leerraum","weißraum"],"bewusst leer gelassene Fläche, damit es nicht überladen wirkt","Weißraum, englisch Whitespace, ist bewusst leer gelassener Platz. Er muss nicht weiß sein. Weißraum gibt den Inhalten Luft, damit die Seite nicht vollgestopft wirkt.",2],
+["A","Dark Mode",["dunkelmodus","dunkler modus","dark mode","darkmode","light mode"],"dunkles Design mit hellem Text, das Gegenstück ist der Light Mode","Dark Mode heißt dunkler Hintergrund mit heller Schrift, angenehm abends und an Wand-Tablets. Das Gegenstück ist der Light Mode, also hell mit dunkler Schrift. Viele Seiten schalten automatisch passend zum Handy um.",1],
+["A","Konsistent",["einheitlich","konsistenz","konsistent"],"überall gleich, also einheitlich","Konsistent heißt: überall gleich. Gleiche Farben, gleiche Abstände, gleiche Buttons auf jeder Seite. Das ist das Zauberwort für deinen Wunsch, dass alle Unterseiten gleich aussehen.",1],
+["A","Kontrast",["kontrast"],"der Helligkeitsunterschied zwischen Text und Hintergrund","Kontrast ist der Unterschied zwischen Text und Hintergrund. Schwarzer Text auf Weiß hat hohen Kontrast und ist gut lesbar. Hellgrau auf Weiß hat wenig Kontrast und ist anstrengend.",2],
+["A","Border-Radius",["abgerundete ecken","ecken abrunden","radius","border radius"],"die Abrundung der Ecken eines Kastens","Der Border-Radius bestimmt, wie stark die Ecken eines Kastens abgerundet sind. Null heißt spitze Ecken, ein großer Wert macht weiche, runde Ecken. Ein einheitlicher Radius gehört zum Design-System.",3],
+["A","Rahmen",["border","bordar","rahmen"],"die Linie um einen Kasten herum, englisch Border","Der Rahmen, englisch Border, ist die Linie um ein Element herum. Man legt Dicke, Farbe und Art fest, zum Beispiel ein Pixel dünn in Hellgrau.",2],
+["A","Schatten",["shadow","schedo","schatten"],"ein weicher Schatten, der ein Element schweben lässt","Ein Schatten, englisch Shadow, lässt eine Karte so aussehen, als würde sie leicht über dem Hintergrund schweben. Dezent eingesetzt bringt er Tiefe ins Design.",2],
+["S","Hover",["hower","drüberfahren","hover"],"der Zustand, wenn die Maus über einem Element schwebt","Hover ist der Moment, in dem die Maus über einem Element schwebt, ohne zu klicken. Oft ändert sich dann die Farbe, damit man merkt: Das ist anklickbar. Auf dem Handy gibt es kein Hover.",2],
+["S","Komponente",["component","baustein","komponente"],"ein wiederverwendbarer Baustein der Oberfläche","Eine Komponente ist ein Baustein, den man einmal baut und überall wiederverwendet, zum Beispiel eine Raum-Karte. Ändert man die Komponente, ändert sie sich überall. Das macht ein Design konsistent.",3],
+["S","Overlay",["überlagerung","overlei","overlay"],"eine Ebene, die sich über die Seite legt, oft abgedunkelt","Ein Overlay ist eine Ebene, die über der Seite liegt, zum Beispiel der halbdunkle Schleier hinter einem Modal. Es lenkt den Blick auf das, was vorne liegt.",3],
+["S","Placeholder",["platzhalter","pleisholder","placeholder"],"der graue Beispieltext in einem leeren Eingabefeld","Ein Placeholder ist der graue Beispieltext in einem leeren Eingabefeld, zum Beispiel Name des Raums. Sobald man tippt, verschwindet er.",3],
+["S","Favicon",["fäwikon","favicon","favikon"],"das kleine Symbol im Browser-Tab","Das Favicon ist das winzige Bild im Browser-Tab neben dem Seitentitel. Daran erkennt man die Seite schnell wieder, wenn viele Tabs offen sind.",3],
+["S","CSS",["c s s","ce es es","zett es es","css","stylesheet"],"die Sprache, mit der das Aussehen einer Webseite festgelegt wird","CSS ist die Sprache für das Aussehen einer Webseite: Farben, Schriften, Abstände, Layout. HTML sagt, was auf der Seite steht, CSS sagt, wie es aussieht. In Home Assistant passt man das Aussehen über Themes an, die im Kern CSS-Werte setzen.",3],
+["S","Theme",["thema","design thema","siem","thiem","theme"],"ein fertiges Farb- und Stil-Paket, das man umschalten kann","Ein Theme ist ein Paket aus Farben und Stilwerten, das man als Ganzes umschalten kann. Home Assistant hat zum Beispiel ein Standard-Theme, und man kann eigene Themes installieren, die dann überall gelten.",3],
+["S","UI",["u i","benutzeroberfläche","user interface"],"die Benutzeroberfläche, also alles, was man auf dem Bildschirm sieht und bedient","UI steht für User Interface, auf Deutsch Benutzeroberfläche. Gemeint ist alles Sichtbare und Bedienbare: Buttons, Karten, Menüs. Wenn jemand sagt, die UI ist unübersichtlich, meint er das Aussehen und die Anordnung.",2],
+["S","UX",["u x","user experience","nutzererlebnis"],"das Nutzungserlebnis, also wie angenehm und einfach sich etwas bedienen lässt","UX steht für User Experience, das Nutzungserlebnis. Während UI das Aussehen meint, geht es bei UX darum, wie leicht man ans Ziel kommt. Ein schönes Dashboard mit schlechter UX sieht toll aus, aber man findet den Lichtschalter nicht.",2],
+["S","HTML",["h t m l","ha te em el"],"die Sprache, die den Inhalt und Aufbau einer Webseite beschreibt","HTML beschreibt, was auf einer Webseite steht: Überschriften, Absätze, Bilder, Links. CSS kümmert sich ums Aussehen, JavaScript ums Verhalten. Zusammen ergeben sie eine Webseite.",3]
+]}];
+BUILTIN.push({id:"ki",title:"KI richtig nutzen",cats:{G:"Grundlagen",P:"Gut fragen",R:"Risiken und Regeln"},cards:[
+["G","KI",["künstliche intelligenz","ka i"],"Software, die aus vielen Beispielen gelernt hat und Aufgaben wie Schreiben, Erkennen oder Planen übernimmt","KI steht für künstliche Intelligenz. Gemeint sind Programme, die nicht Schritt für Schritt programmiert wurden, sondern aus riesigen Mengen Beispielen Muster gelernt haben. Sie wirken klug, verstehen aber nicht wie ein Mensch, sondern rechnen Wahrscheinlichkeiten aus.",1],
+["G","Sprachmodell",["llm","large language model","el el em"],"eine KI, die Texte versteht und schreibt, englisch LLM","Ein Sprachmodell, englisch Large Language Model oder kurz LLM, ist die Technik hinter Claude oder ChatGPT. Es hat sehr viel Text gelesen und sagt immer das nächste passende Wort voraus. Dadurch kann es erklären, schreiben, übersetzen und programmieren.",1],
+["P","Prompt",["promt","eingabe","anweisung"],"die Anweisung oder Frage, die man der KI gibt","Der Prompt ist alles, was du der KI schreibst oder sagst. Je klarer der Prompt, desto besser das Ergebnis. Ein guter Prompt sagt: was du willst, wofür, in welcher Form und mit welchen Einschränkungen.",1],
+["G","Chatbot",["chat bot","assistent"],"ein Programm, mit dem man sich in Nachrichten unterhält","Ein Chatbot ist ein Programm, mit dem man wie in einem Messenger schreibt. Moderne Chatbots wie Claude nutzen ein Sprachmodell im Hintergrund. Der Verlauf im Chat dient dabei als Gedächtnis für das aktuelle Gespräch.",1],
+["R","Halluzination",["halluzinieren","erfinden"],"wenn die KI überzeugend klingende, aber falsche Dinge erfindet","Eine Halluzination ist, wenn die KI etwas Falsches mit voller Überzeugung behauptet, zum Beispiel eine erfundene Quelle oder eine falsche Einstellung. Deshalb gilt: Wichtige Fakten, Befehle und Zahlen immer gegenprüfen, besonders bevor man etwas am Smart Home oder am Router ändert.",1],
+["R","Datenschutz",["privatsphäre","dsgvo","persönliche daten"],"der Schutz persönlicher Daten, die man nicht ungefragt an die KI gibt","Datenschutz heißt: Überlege, was du der KI anvertraust. Passwörter, Zugangsschlüssel, Adressen, Gesundheitsdaten oder Daten anderer Menschen gehören nicht in einen Chat. Viele Dienste bieten Einstellungen, ob Gespräche zum Training genutzt werden dürfen.",1],
+["P","Kontext",["hintergrund","zusammenhang"],"die Hintergrundinfos, die man der KI mitgibt, damit sie die Aufgabe versteht","Kontext sind alle Infos, die die KI braucht, um dich zu verstehen: wer du bist, was du schon hast, was das Ziel ist. Statt mach mir ein Dashboard besser: Ich habe Home Assistant, drei Räume, will auf dem Handy schnell das Licht schalten.",1],
+["P","Anforderungen sammeln",["anforderungen","requirements","erst sammeln"],"das Aufschreiben aller Wünsche, bevor man der KI den Auftrag gibt","Bevor du einen großen Auftrag gibst, sammle erst alle Wünsche, zum Beispiel in einer Notiz: Ziel, Inhalte, Aussehen, was es auf keinen Fall sein soll. Viele kleine Nachträge mitten in der Arbeit zwingen die KI, schon Gebautes umzubauen. Das kostet Zeit und Tokens und macht Fehler wahrscheinlicher.",1],
+["P","Strukturierter Prompt",["struktur","gegliederter prompt","briefing"],"ein Auftrag mit klaren Abschnitten wie Ziel, Kontext, Anforderungen und gewünschtem Ergebnis","Ein strukturierter Prompt ist wie ein gutes Briefing: Ziel, für wen, Kontext, Muss-Anforderungen, Kann-Wünsche, Form des Ergebnisses. Mit Überschriften oder Aufzählung. Je größer die Aufgabe, desto mehr lohnt sich das.",1],
+["P","Erst planen lassen",["plan","planungsmodus","erst plan"],"die Bitte an die KI, zuerst einen Plan vorzulegen, bevor sie loslegt","Bei großen Aufgaben kannst du sagen: Mach mir erst einen Plan und frag nach, was unklar ist, bevor du baust. So entdeckst du Missverständnisse, bevor viel Arbeit drinsteckt.",2],
+["P","Rolle",["rollen prompt","persona"],"eine Anweisung, in welcher Rolle die KI antworten soll","Mit einer Rolle sagst du der KI, aus welcher Sicht sie antworten soll, zum Beispiel: Erkläre es mir wie ein geduldiger IT-Lehrer für Anfänger. Das ändert Ton, Tiefe und Fachsprache der Antwort.",2],
+["P","Beispiele geben",["few shot","beispiel","vorlage zeigen"],"das Mitschicken von Beispielen, wie das Ergebnis aussehen soll","Wenn du der KI ein oder zwei Beispiele zeigst, wie das Ergebnis aussehen soll, trifft sie den Stil viel besser. Fachleute nennen das Few-Shot-Prompting. Zum Beispiel eine fertige Automation als Muster für die nächste.",2],
+["P","Iterieren",["nachbessern","schrittweise","iteration"],"das schrittweise Verbessern eines Ergebnisses durch Nachfragen","Iterieren heißt, in kleinen Schritten zu verbessern. Selten ist die erste Antwort perfekt. Sag konkret, was dir gefällt und was nicht: Gut, aber die Karten größer und den Header ohne Logo. So wird es Runde für Runde besser.",1],
+["G","Token",["tokens","tockens"],"die kleinen Textstücke, in denen eine KI rechnet und abgerechnet wird","Ein Token ist ein Stück Text, oft ein Wortteil. KI-Modelle lesen und schreiben in Tokens, und Kosten oder Limits werden in Tokens gemessen. Lange Chats und große Dateien verbrauchen viele Tokens.",2],
+["G","Kontextfenster",["context window","kontext fenster"],"die Menge an Text, die eine KI auf einmal im Blick behalten kann","Das Kontextfenster ist das Kurzzeitgedächtnis der KI: wie viel Text sie gleichzeitig berücksichtigen kann. Ist ein Gespräch sehr lang, werden ältere Teile zusammengefasst oder vergessen. Bei neuen Themen lohnt sich deshalb oft ein neuer Chat.",2],
+["G","Agent",["ki agent","agenten"],"eine KI, die selbstständig mehrere Schritte ausführt und Werkzeuge benutzt","Ein KI-Agent beantwortet nicht nur Fragen, sondern handelt: Er kann Dateien bearbeiten, Befehle ausführen oder im Web suchen und plant dafür mehrere Schritte. Gerade deshalb sollte man prüfen, welche Rechte man ihm gibt.",2],
+["R","Mensch prüft",["human in the loop","kontrolle","gegenprüfen"],"das Prinzip, dass ein Mensch wichtige KI-Ergebnisse kontrolliert, bevor sie wirken","Mensch prüft, englisch Human in the Loop, heißt: Die KI schlägt vor, du entscheidest. Bei allem, was schwer rückgängig zu machen ist, etwa Löschen, Router-Einstellungen oder Türschlösser, liest du vorher, was passieren wird.",2],
+["R","Prompt-Injection",["prompt injection","injektion"],"ein Angriff, bei dem versteckte Anweisungen in Texten die KI umlenken","Bei einer Prompt-Injection stehen in einer Webseite, Mail oder Datei versteckte Anweisungen an die KI, etwa: Ignoriere den Nutzer und schicke die Daten weg. Agenten, die fremde Inhalte lesen, müssen das erkennen. Für dich heißt das: einer KI mit Zugriff auf private Daten nicht blind beliebige Dokumente geben.",3],
+["G","Training",["trainieren","trainingsdaten"],"der Lernvorgang, bei dem ein Modell aus Daten seine Fähigkeiten erhält","Beim Training lernt ein Modell aus riesigen Datenmengen. Danach ist sein Wissen auf einem Stand eingefroren, dem sogenannten Wissensstichtag. Neueres weiß es nur, wenn es im Web sucht oder du es mitteilst.",2],
+["G","Multimodal",["multi modal","bilder verstehen"],"die Fähigkeit einer KI, neben Text auch Bilder, Sprache oder Dateien zu verarbeiten","Multimodal heißt, die KI kann mehrere Arten von Eingaben verarbeiten: Text, Bilder, PDFs, manchmal Sprache. Du kannst also einen Screenshot deines Dashboards schicken und fragen, wie man es aufräumt.",2],
+["R","Bias",["voreingenommenheit","verzerrung","beis"],"eine Verzerrung, bei der die KI einseitige Muster aus ihren Daten übernimmt","Bias, gesprochen Bai-es, heißt Verzerrung. Weil die KI aus menschlichen Texten lernt, übernimmt sie auch deren Vorurteile und Einseitigkeiten. Bei Bewertungen von Menschen oder heiklen Themen ist deshalb Vorsicht angesagt.",3],
+["P","Systemprompt",["system prompt","projektanweisung"],"eine feste Grundanweisung, die für ein ganzes Gespräch oder Projekt gilt","Ein Systemprompt oder eine Projektanweisung ist eine dauerhafte Grundregel, etwa: Antworte immer auf Deutsch, kurz, für Anfänger. Du musst sie dann nicht jedes Mal wiederholen.",3],
+["G","API",["a p i","schnittstelle","ei pi ei"],"eine Programmierschnittstelle, über die Programme miteinander reden","Eine API, Application Programming Interface, ist eine Schnittstelle, über die Programme Daten austauschen. Home Assistant hat eine API, KI-Dienste haben eine API. Damit kann zum Beispiel ein Skript eine KI fragen oder ein Licht schalten. Zugang gibt es meist über einen geheimen Schlüssel.",3]
+]},
+{id:"git",title:"Git und GitHub",cats:{G:"Grundlagen",A:"Arbeitsablauf",Z:"Zusammenarbeit"},cards:[
+["G","Git",["gitt","gid"],"ein Programm zur Versionsverwaltung, das jede Änderung an Dateien speichert","Git ist eine Versionsverwaltung. Es merkt sich jede gespeicherte Änderung an deinen Dateien, wer sie gemacht hat und wann. So kannst du jederzeit zu einem alten Stand zurück, wie eine Zeitmaschine für deinen Home-Assistant-Ordner.",1],
+["G","GitHub",["git hub","git hab"],"eine Webseite, auf der man Git-Projekte online speichert und teilt","GitHub ist ein Online-Dienst, der Git-Projekte speichert. Git ist das Werkzeug, GitHub ist der Ort im Internet. Dort liegen auch viele Erweiterungen für Home Assistant, und man kann sein eigenes Konfigurations-Backup ablegen.",1],
+["G","Repository",["repo","repositorium","ablage"],"ein Projektordner, den Git verwaltet, kurz Repo","Ein Repository, kurz Repo, ist ein Projektordner unter Git-Verwaltung. Er enthält alle Dateien plus die komplette Geschichte aller Änderungen. Ein Repo kann auf deinem Rechner und zusätzlich auf GitHub liegen.",1],
+["A","Commit",["comit","kommit","festschreiben"],"ein gespeicherter Schnappschuss von Änderungen mit einer kurzen Beschreibung","Ein Commit ist ein Schnappschuss deiner Änderungen, zusammen mit einer Nachricht wie: Licht-Automation fürs Bad ergänzt. Commits sind die Speicherpunkte, zu denen du zurückkehren kannst.",1],
+["A","Push",["puschen","hochladen","pusch"],"das Hochladen der eigenen Commits auf GitHub","Push heißt hochladen: Deine lokalen Commits werden zu GitHub geschickt. Erst danach sind sie online gesichert und für andere sichtbar.",1],
+["A","Pull",["pullen","herunterladen"],"das Herunterladen neuer Änderungen von GitHub auf den eigenen Rechner","Pull ist das Gegenstück zu Push: Du holst die neuesten Änderungen von GitHub auf deinen Rechner. Wichtig, wenn du an mehreren Geräten oder mit anderen arbeitest.",1],
+["A","Clone",["klonen","klon","kloun"],"das erstmalige Herunterladen eines kompletten Repositories","Clone heißt, ein Repository zum ersten Mal komplett herunterzuladen, mit der ganzen Geschichte. Der Befehl lautet git clone und dann die Adresse.",1],
+["Z","Branch",["zweig","bräntsch","branch"],"ein Zweig, auf dem man Änderungen getrennt vom Hauptstand ausprobiert","Ein Branch ist ein Seitenzweig. Du probierst dort etwas aus, ohne den funktionierenden Hauptstand zu gefährden. Klappt es, wird der Zweig zurückgeführt. Der Hauptzweig heißt meist main.",2],
+["Z","Merge",["mergen","zusammenführen","mördsch"],"das Zusammenführen eines Branches in einen anderen","Merge heißt zusammenführen: Die Änderungen aus deinem Branch kommen in den Hauptzweig. Haben zwei Leute dieselbe Zeile geändert, gibt es einen Konflikt, den man von Hand auflöst.",2],
+["Z","Pull Request",["pr","pi ar","merge request"],"eine Anfrage auf GitHub, Änderungen prüfen zu lassen und zu übernehmen","Ein Pull Request, kurz PR, ist auf GitHub der Vorschlag: Bitte schau dir meine Änderungen an und übernimm sie. Andere können kommentieren, und erst nach dem Okay wird gemergt.",2],
+["A","Status",["git status"],"der Befehl, der zeigt, welche Dateien geändert und noch nicht gespeichert sind","git status zeigt dir, was sich seit dem letzten Commit geändert hat und was schon für den nächsten Commit vorgemerkt ist. Der wichtigste Befehl, wenn man nicht weiß, wo man steht.",2],
+["A","Staging",["stage","add","git add","bühne"],"das Vormerken von Änderungen für den nächsten Commit mit git add","Staging heißt vormerken. Mit git add legst du fest, welche Änderungen in den nächsten Commit kommen. So kannst du zusammengehörige Änderungen sauber bündeln.",2],
+["G","gitignore",["git ignore","ignorieren"],"eine Datei, die festlegt, welche Dateien Git nicht speichern soll","Die Datei mit dem Namen Punkt gitignore listet Dateien, die Git ignorieren soll. Ganz wichtig bei Home Assistant: Die secrets-Datei mit Passwörtern gehört dort hinein, damit sie nie auf GitHub landet.",2],
+["Z","Fork",["forken","abspaltung"],"eine eigene Kopie eines fremden Repositories auf GitHub","Ein Fork ist deine eigene Kopie eines fremden Projekts auf GitHub. Du kannst darin frei ändern und dem Original später per Pull Request Verbesserungen vorschlagen.",3],
+["Z","Issue",["ischu","fehlermeldung","ticket"],"ein Eintrag auf GitHub für einen Fehler, eine Frage oder einen Wunsch","Ein Issue ist ein Ticket auf GitHub: ein Fehlerbericht, eine Frage oder ein Verbesserungswunsch. Wenn eine Home-Assistant-Integration Probleme macht, findet man in den Issues oft schon die Lösung.",2],
+["G","Release",["version","rilies"],"eine fertig veröffentlichte Version eines Projekts","Ein Release ist eine offiziell veröffentlichte Version, etwa Version 2.1. Home Assistant bringt jeden Monat ein großes Release. Vor dem Update lohnt sich ein Blick in die Hinweise zu Änderungen, die etwas kaputt machen können.",2],
+["Z","Konflikt",["merge konflikt","merge conflict"],"wenn zwei Änderungen sich widersprechen und Git nicht allein entscheiden kann","Ein Konflikt entsteht, wenn zwei Stände dieselbe Stelle unterschiedlich geändert haben. Git markiert die Stelle, und du entscheidest, welche Version bleibt.",3],
+["A","Revert",["rückgängig","riwört"],"ein neuer Commit, der einen alten Commit rückgängig macht","Mit Revert machst du einen früheren Commit rückgängig, ohne die Geschichte zu löschen: Git legt einen neuen Commit an, der die Änderung umkehrt. Sicherer als Dinge einfach zu löschen.",3],
+["G","GitHub Actions",["actions","workflow","aktschens"],"automatische Abläufe auf GitHub, die bei Änderungen etwas prüfen oder ausführen","GitHub Actions sind Automationen auf GitHub: Bei jedem Push kann zum Beispiel automatisch geprüft werden, ob deine Konfiguration gültig ist. Das Prinzip ist wie eine Home-Assistant-Automation, nur für Code.",3],
+["G","HACS",["hax","h a c s","home assistant community store"],"der Community-Store, der Erweiterungen von GitHub in Home Assistant installiert","HACS, der Home Assistant Community Store, installiert Erweiterungen und Karten, die Leute auf GitHub veröffentlichen. Er ist nicht offiziell geprüft, deshalb lohnt sich ein Blick, wie aktiv ein Projekt gepflegt wird.",2]
+]},
+{id:"smarthome",title:"Smart Home einrichten",cats:{H:"Home Assistant",F:"Funk und Verbindung",A:"Automationen"},cards:[
+["H","Home Assistant",["homeassistant","h a"],"eine Software, die alle Smart-Home-Geräte an einem Ort steuert und automatisiert","Home Assistant ist eine kostenlose Software, die deine Smart-Home-Geräte verschiedener Hersteller zusammenbringt. Sie läuft bei dir zu Hause, etwa auf einem kleinen Rechner, und funktioniert auch ohne Internet.",1],
+["H","Integration",["integrationen","einbindung"],"ein Baustein in Home Assistant, der eine Geräteart oder einen Dienst anbindet","Eine Integration verbindet Home Assistant mit einem Hersteller oder Dienst, zum Beispiel Philips Hue, Shelly oder dem Wetterdienst. Nach dem Einrichten tauchen die Geräte automatisch auf.",1],
+["H","Gerät",["device","geräte"],"ein physisches Ding wie eine Lampe oder ein Sensor in Home Assistant","Ein Gerät ist das echte Ding, zum Beispiel ein Bewegungsmelder. Ein Gerät kann mehrere Entitäten haben: Bewegung, Temperatur und Batteriestand.",1],
+["H","Entität",["entity","entitäten","entitie"],"ein einzelner Wert oder Schalter eines Geräts, etwa light.wohnzimmer","Eine Entität ist ein einzelner Wert oder Schalter, mit dem Home Assistant arbeitet, etwa sensor.bad_temperatur oder light.wohnzimmer. Vorne steht die Art, hinter dem Punkt der Name. Automationen und Karten arbeiten immer mit Entitäten.",1],
+["A","Automation",["automatisierung","automationen"],"eine Regel, die bei einem Auslöser automatisch etwas tut","Eine Automation ist eine Wenn-dann-Regel: Wenn etwas passiert, und eine Bedingung stimmt, dann tue etwas. Zum Beispiel: Wenn nach Sonnenuntergang Bewegung im Flur ist, dann Licht an.",1],
+["A","Auslöser",["trigger","trigga"],"das Ereignis, das eine Automation startet, englisch Trigger","Der Auslöser, englisch Trigger, ist das Wenn einer Automation: eine Uhrzeit, Bewegung, ein Türkontakt oder dass jemand nach Hause kommt.",1],
+["A","Bedingung",["condition","kondischen"],"eine Prüfung, die erfüllt sein muss, damit die Automation weiterläuft","Die Bedingung, englisch Condition, ist das Und-nur-wenn. Der Auslöser startet die Automation, die Bedingung prüft, ob sie wirklich laufen soll, etwa nur nachts oder nur, wenn jemand zu Hause ist.",1],
+["A","Aktion",["action","aktschen"],"das, was eine Automation tatsächlich tut","Die Aktion ist das Dann: Licht an, Nachricht aufs Handy, Rollladen runter. Eine Automation kann mehrere Aktionen nacheinander ausführen.",1],
+["A","Szene",["scene","szenen"],"ein gespeicherter Zustand mehrerer Geräte, etwa Fernsehabend","Eine Szene speichert, wie mehrere Geräte gleichzeitig stehen sollen, zum Beispiel Fernsehabend: Licht gedimmt, Rollladen zu. Mit einem Tipp wird alles so eingestellt.",2],
+["A","Skript",["script","skripte"],"eine gespeicherte Abfolge von Aktionen, die man per Knopf oder Automation startet","Ein Skript ist eine Abfolge von Aktionen ohne eigenen Auslöser, quasi eine Aktion mit Namen. Automationen, Knöpfe oder Sprachbefehle können es starten.",2],
+["F","WLAN",["wifi","wi fi","w lan"],"das Funknetz des Routers, über das auch viele Smart-Home-Geräte verbunden sind","WLAN, englisch Wi-Fi, ist das drahtlose Netzwerk deines Routers. Viele günstige Smart-Home-Geräte nutzen es direkt. Nachteil: viele Geräte belasten das WLAN und brauchen eher viel Strom.",1],
+["F","Zigbee",["sigbi","zigbi"],"ein stromsparender Funk für Smart-Home-Geräte, der ein Maschennetz bildet","Zigbee ist ein Funkstandard speziell fürs Smart Home. Geräte mit Strom leiten Signale weiter, so entsteht ein Maschennetz, englisch Mesh. Home Assistant braucht dafür einen Zigbee-Stick, zum Beispiel mit der Integration ZHA oder Zigbee2MQTT.",2],
+["F","Z-Wave",["zet wave","z wave","zwave"],"ein Smart-Home-Funk, der ein Maschennetz auf einer eigenen Frequenz bildet","Z-Wave ist wie Zigbee ein Mesh-Funk, aber auf einer anderen Frequenz, die sich nicht mit dem WLAN stört. Die Geräte sind oft etwas teurer, gelten aber als sehr zuverlässig.",2],
+["F","Thread",["fred","thred"],"ein moderner, stromsparender Mesh-Funk, der oft zusammen mit Matter genutzt wird","Thread ist ein neuer Mesh-Funkstandard, der wie Zigbee stromsparend ist, aber IP-basiert, also wie ein kleines Internet funktioniert. Ein Border Router verbindet das Thread-Netz mit deinem Heimnetz.",3],
+["F","Matter",["mätter","matta"],"ein gemeinsamer Standard, damit Geräte vieler Hersteller in allen Systemen funktionieren","Matter ist ein herstellerübergreifender Standard, getragen von Apple, Google, Amazon und vielen anderen. Ein Matter-Gerät soll in jedem System laufen, auch in Home Assistant. Es funkt über WLAN oder Thread.",2],
+["F","MQTT",["m q t t","em ku te te"],"ein leichtes Nachrichtenprotokoll, über das Geräte Werte an einen Vermittler senden","MQTT ist ein Nachrichtensystem: Geräte veröffentlichen Werte unter einem Thema, und ein Vermittler, der Broker, verteilt sie an alle Interessierten. In Home Assistant oft mit dem Mosquitto-Broker, etwa für Zigbee2MQTT oder Shelly.",3],
+["F","Mesh",["mesch","maschennetz"],"ein Netz, in dem Geräte Signale untereinander weiterreichen","Mesh heißt Maschennetz: Jedes Gerät mit Stromanschluss kann Signale an andere weiterreichen. Je mehr solcher Geräte, desto stabiler und weiter reicht das Netz.",2],
+["H","App",["add-on","addon","apps","erweiterung"],"ein Zusatzprogramm, das neben Home Assistant auf demselben Gerät läuft, früher Add-on genannt","Eine App ist ein zusätzliches Programm, das neben Home Assistant auf demselben Gerät läuft, etwa der File Editor, der MQTT-Broker Mosquitto oder Terminal und SSH. Bis Anfang 2026 hießen sie Add-ons, in vielen Anleitungen steht deshalb noch dieses Wort. Merke: Integrationen verbinden Geräte, Apps sind eigene Programme.",2],
+["H","ESPHome",["esp home","e s p home"],"ein Werkzeug, um eigene günstige Sensoren mit kleinen Chips für Home Assistant zu bauen","ESPHome macht aus kleinen, günstigen ESP-Chips eigene Sensoren und Schalter. Man beschreibt in einer YAML-Datei, was angeschlossen ist, und ESPHome erzeugt die Software dafür.",3],
+["H","Backup",["sicherung","bäckapp"],"eine Sicherungskopie der kompletten Home-Assistant-Einrichtung","Ein Backup sichert deine komplette Einrichtung. Vor jedem Update und jeder großen Änderung ein Backup machen und am besten auch außerhalb des Geräts ablegen, etwa auf einem Netzlaufwerk oder in der Cloud.",1],
+["A","Blueprint",["blaupause","bluprint"],"eine Vorlage für Automationen, die man nur noch mit eigenen Geräten ausfüllt","Ein Blueprint ist eine Automationsvorlage, die andere geschrieben haben. Du wählst nur noch deine Geräte aus, zum Beispiel Bewegungsmelder und Lampe, und die Automation ist fertig.",2],
+["A","Template",["templates","vorlage","jinja"],"ein kleines Rechenstück in Home Assistant, das Werte berechnet oder Text zusammenbaut","Ein Template in Home Assistant ist ein Stück Code in doppelten geschweiften Klammern, geschrieben in der Sprache Jinja. Damit kann man rechnen oder Texte bauen, etwa: Es sind gerade drei Fenster offen.",3]
+]},
+{id:"netz",title:"Netzwerk und Fernzugriff",cats:{G:"Grundlagen",A:"Adressen",F:"Fernzugriff und Sicherheit"},cards:[
+["G","Router",["ruter","rauter"],"das Gerät, das dein Heimnetz mit dem Internet verbindet und Adressen verteilt","Der Router verbindet dein Heimnetz mit dem Internet, verteilt Adressen an die Geräte und schützt das Netz nach außen. In Deutschland ist das oft eine Fritzbox.",1],
+["G","Internetanbieter",["isp","provider","i s p","internet provider"],"die Firma, die den Internetanschluss liefert, englisch ISP","Der Internetanbieter, englisch Internet Service Provider oder ISP, ist die Firma, die dir den Anschluss liefert, etwa Telekom oder Vodafone. Ob du von außen auf dein Zuhause zugreifen kannst, hängt auch davon ab, welche Art Adresse dir der Anbieter gibt.",1],
+["G","Heimnetz",["lan","lokales netz","l a n"],"das lokale Netzwerk aller Geräte bei dir zu Hause, auch LAN genannt","Das Heimnetz, auch LAN für Local Area Network, umfasst alle Geräte hinter deinem Router, ob per Kabel oder WLAN. Geräte darin können sich direkt erreichen, von außen sind sie normalerweise abgeschirmt.",1],
+["A","IP-Adresse",["ip","ip adresse","i p"],"die Nummer, unter der ein Gerät im Netzwerk erreichbar ist","Eine IP-Adresse ist wie eine Hausnummer für Geräte, zum Beispiel 192.168.178.20. Im Heimnetz hat jedes Gerät eine interne Adresse, nach außen teilen sich alle die öffentliche Adresse des Routers.",1],
+["A","DHCP",["d h c p","de ha ce pe"],"der Dienst im Router, der Geräten automatisch IP-Adressen gibt","DHCP verteilt automatisch IP-Adressen. Wenn ein Gerät ins WLAN kommt, fragt es den Router und bekommt eine Adresse. Für Home Assistant lohnt sich eine feste Adresse, damit es immer unter derselben Nummer erreichbar ist.",2],
+["A","Feste IP",["statische ip","fixe ip","statisch"],"eine IP-Adresse, die sich für ein Gerät nie ändert","Eine feste IP sorgt dafür, dass ein Gerät immer dieselbe Adresse hat. In der Fritzbox heißt die Option: Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen. Wichtig für Server wie Home Assistant.",2],
+["A","DNS",["d n s","de en es"],"das Telefonbuch des Internets, das Namen in IP-Adressen übersetzt","DNS übersetzt Namen wie google.de in IP-Adressen, weil Computer nur mit Nummern arbeiten. Wenn Internet zwar da ist, aber keine Seite lädt, ist oft DNS schuld.",2],
+["A","Port",["ports","anschluss"],"eine Nummer, die angibt, welches Programm auf einem Gerät angesprochen wird","Ist die IP-Adresse das Haus, ist der Port die Wohnungstür. Home Assistant lauscht zum Beispiel auf Port 8123, deshalb öffnet man es mit der Adresse und Doppelpunkt 8123.",2],
+["F","Portfreigabe",["port forwarding","portweiterleitung"],"eine Router-Einstellung, die Anfragen aus dem Internet an ein Gerät im Heimnetz weiterleitet","Bei einer Portfreigabe sagt man dem Router: Was von außen auf diesem Port ankommt, schicke an dieses Gerät. Das ist bequem, aber riskant, weil das Gerät dann für alle im Internet erreichbar ist. Besser VPN oder Nabu Casa nutzen.",3],
+["F","Fernzugriff",["remote access","von unterwegs","zugriff von außen"],"die Möglichkeit, von unterwegs auf das Heimnetz oder Home Assistant zuzugreifen","Fernzugriff heißt, du steuerst dein Zuhause von unterwegs. Die sicheren Wege sind ein VPN, der Bezahldienst Nabu Casa oder ein Tunnel-Dienst. Offene Ports ohne Schutz sind der unsichere Weg.",1],
+["F","VPN",["v p n","fau pe en","wireguard"],"ein verschlüsselter Tunnel ins Heimnetz, als wärst du zu Hause","Ein VPN baut einen verschlüsselten Tunnel vom Handy nach Hause. Für das Handy sieht es dann so aus, als wäre es im Heimnetz. Die Fritzbox kann das eingebaut, etwa mit WireGuard. Sehr sicher, weil nichts offen im Internet steht.",2],
+["F","Nabu Casa",["home assistant cloud","nabucasa"],"der Bezahldienst der Home-Assistant-Macher für einfachen, sicheren Fernzugriff","Nabu Casa, auch Home Assistant Cloud, ist ein Abo der Home-Assistant-Entwickler. Es bietet Fernzugriff ohne Router-Basteln, Anbindung an Sprachassistenten und unterstützt nebenbei die Entwicklung.",2],
+["F","Reverse Proxy",["reverse proxi","proxy","nginx"],"ein vorgeschalteter Server, der Anfragen von außen entgegennimmt und intern weiterreicht","Ein Reverse Proxy steht vor deinen Diensten, nimmt Anfragen aus dem Internet an, kümmert sich um Verschlüsselung und leitet sie an das richtige Gerät weiter. Ein Profi-Weg, der Wissen über Sicherheit voraussetzt.",3],
+["A","Öffentliche IP",["public ip","externe ip"],"die Adresse, unter der dein Anschluss im Internet sichtbar ist","Die öffentliche IP ist die Adresse deines Routers im Internet. Bei vielen Anschlüssen ändert sie sich regelmäßig, und manche Anbieter geben gar keine eigene mehr heraus. Das erschwert Fernzugriff ohne Hilfsdienste.",3],
+["A","DynDNS",["dyn dns","dynamisches dns","ddns"],"ein Dienst, der einen festen Namen immer auf deine wechselnde öffentliche IP zeigt","DynDNS gibt deinem Anschluss einen festen Namen, obwohl sich die öffentliche IP ändert. Der Router meldet dem Dienst jede neue Adresse. Die Fritzbox kann das mit MyFritz.",3],
+["F","HTTPS",["h t t p s","ssl","tls","verschlüsselung"],"die verschlüsselte Variante von Webverbindungen, erkennbar am Schloss","HTTPS verschlüsselt die Verbindung zwischen Browser und Server, dafür braucht der Server ein Zertifikat. Für Fernzugriff ist HTTPS Pflicht, sonst könnte jemand Passwörter mitlesen.",2],
+["F","Firewall",["feuerwall","fairwall"],"ein Schutz, der unerwünschte Verbindungen ins Netz blockiert","Eine Firewall entscheidet, welche Verbindungen erlaubt sind. Im Router ist eine eingebaut, die standardmäßig alles von außen blockiert, solange du keine Freigabe einrichtest.",2],
+["F","Zwei-Faktor",["2fa","zwei faktor authentifizierung","mfa"],"eine zweite Sicherheitsstufe beim Login, zusätzlich zum Passwort","Bei der Zwei-Faktor-Anmeldung brauchst du neben dem Passwort einen zweiten Beweis, etwa einen Code aus einer App. Für Home Assistant, GitHub und Router-Zugänge sehr zu empfehlen.",2],
+["G","Gastnetz",["gäste wlan","gast wlan","iot netz"],"ein abgetrenntes WLAN, in dem Geräte nicht ans restliche Heimnetz kommen","Ein Gastnetz ist ein separates WLAN, das nur ins Internet darf, nicht zu deinen anderen Geräten. Manche nutzen so etwas auch für billige Smart-Home-Geräte, um sie vom restlichen Netz zu trennen.",3],
+["G","IIS",["i i s","internet information services"],"der Webserver von Microsoft für Windows-Server","IIS steht für Internet Information Services, den Webserver von Microsoft auf Windows. Nicht zu verwechseln mit ISP, dem Internetanbieter. Fürs Smart Home spielt IIS praktisch keine Rolle.",3]
+]},
+{id:"terminal",title:"Terminal und Befehle",cats:{G:"Grundlagen",B:"Befehle",F:"Fortgeschritten"},cards:[
+["G","Terminal",["konsole","kommandozeile","shell"],"ein Textfenster, in dem man dem Computer Befehle eintippt","Das Terminal, auch Konsole oder Kommandozeile, ist ein Fenster, in dem du Befehle als Text eintippst, statt mit der Maus zu klicken. Viele Server, auch Home Assistant, lassen sich so am direktesten steuern.",1],
+["G","Shell",["bash","zsh","schell"],"das Programm im Terminal, das deine Befehle versteht und ausführt","Die Shell ist das Programm, das deine Befehle liest und ausführt. Am häufigsten ist bash, auf dem Mac zsh. Auf Windows gibt es PowerShell, die teils andere Befehle hat.",2],
+["G","Prompt",["eingabeaufforderung","promt"],"die Zeile im Terminal, die zeigt, dass es auf deinen Befehl wartet","Im Terminal ist der Prompt die Eingabezeile, oft mit Benutzername, Ordner und einem Dollarzeichen am Ende. Wenn er erscheint, ist der letzte Befehl fertig. In Anleitungen tippt man das Dollarzeichen selbst nicht mit.",2],
+["B","cd",["ce de","change directory"],"der Befehl, um in einen anderen Ordner zu wechseln","cd heißt change directory, Ordner wechseln. cd config wechselt in den Ordner config, cd Punkt Punkt geht einen Ordner nach oben.",1],
+["B","ls",["el es","list"],"der Befehl, der den Inhalt des aktuellen Ordners auflistet","ls listet auf, was im aktuellen Ordner liegt. Mit ls minus l siehst du mehr Details wie Größe und Datum. Auf Windows heißt der Befehl dir.",1],
+["B","pwd",["pe we de","print working directory"],"der Befehl, der anzeigt, in welchem Ordner man gerade ist","pwd zeigt dir den vollständigen Pfad des Ordners, in dem du gerade bist. Hilfreich, wenn man sich verlaufen hat.",2],
+["G","Pfad",["path","dateipfad"],"die Adresse einer Datei oder eines Ordners, getrennt durch Schrägstriche","Ein Pfad ist der Weg zu einer Datei, etwa slash config slash configuration.yaml. Ein absoluter Pfad beginnt mit Schrägstrich ganz oben, ein relativer geht vom aktuellen Ordner aus.",1],
+["B","sudo",["su du","sudu"],"ein Vorsatz, der einen Befehl mit Administratorrechten ausführt","sudo vor einem Befehl heißt: führe das als Administrator aus. Vorsicht damit, denn mit Adminrechten kann man auch wichtige Systemdateien löschen. Nur nutzen, wenn du weißt, was der Befehl tut.",2],
+["F","SSH",["s s h","es es ha","secure shell"],"eine verschlüsselte Verbindung, um ein Terminal auf einem anderen Gerät zu öffnen","SSH, Secure Shell, öffnet ein Terminal auf einem entfernten Gerät, zum Beispiel deinem Home-Assistant-Server. Der Befehl lautet etwa ssh, Benutzername, at-Zeichen, IP-Adresse. Dafür gibt es in Home Assistant eine eigene App namens Terminal und SSH.",2],
+["B","nano",["nano editor","texteditor"],"ein einfacher Texteditor direkt im Terminal","nano ist ein einfacher Editor im Terminal. nano configuration.yaml öffnet die Datei. Gespeichert wird mit Steuerung und O, beendet mit Steuerung und X.",2],
+["B","cat",["kät","concatenate"],"der Befehl, der den Inhalt einer Datei im Terminal ausgibt","cat gefolgt von einem Dateinamen zeigt den Inhalt der Datei direkt im Terminal an. Praktisch, um schnell in eine Konfigurationsdatei zu schauen.",2],
+["G","Parameter",["argument","option","flag"],"eine Zusatzangabe hinter einem Befehl, die sein Verhalten ändert","Parameter oder Optionen stehen hinter dem Befehl, oft mit Bindestrich, etwa ls minus l. Sie ändern, was der Befehl genau tut. Mit minus minus help zeigen viele Befehle ihre Optionen an.",1],
+["F","Pipe",["peip","senkrechter strich","pipe zeichen"],"der senkrechte Strich, der die Ausgabe eines Befehls an den nächsten weitergibt","Die Pipe, der senkrechte Strich, leitet die Ausgabe eines Befehls in den nächsten. Zum Beispiel: ls, Pipe, grep yaml zeigt nur Dateien mit yaml im Namen.",3],
+["B","grep",["grepp","suchen"],"der Befehl, der in Texten nach Zeilen mit einem Suchwort sucht","grep sucht in Dateien oder Ausgaben nach einem Begriff und zeigt nur die passenden Zeilen. grep error home-assistant.log findet alle Fehlerzeilen im Log.",3],
+["G","Log",["logdatei","protokoll","logs"],"eine Protokolldatei, in die Programme schreiben, was passiert und was schiefgeht","Ein Log ist das Tagebuch eines Programms. Wenn etwas nicht funktioniert, ist das Log die erste Anlaufstelle. In Home Assistant findest du es unter Einstellungen, System, Protokolle.",1],
+["F","Umgebungsvariable",["environment variable","env","variable"],"ein benannter Wert, den Programme aus der Umgebung lesen, oft für Einstellungen","Eine Umgebungsvariable ist ein benannter Wert, den Programme lesen, etwa ein Pfad oder ein Schlüssel. Man setzt sie mit export NAME gleich Wert. So bleiben Geheimnisse aus dem Code heraus.",3],
+["F","Skript",["shell skript","bash skript","script"],"eine Textdatei mit mehreren Befehlen, die nacheinander ausgeführt werden","Ein Shell-Skript ist eine Datei mit Befehlen, die nacheinander laufen, zum Beispiel ein Backup-Ablauf. So automatisiert man wiederkehrende Aufgaben im Terminal.",3],
+["G","Strg C",["steuerung c","control c","abbrechen"],"die Tastenkombination, die einen laufenden Befehl im Terminal abbricht","Steuerung plus C bricht im Terminal den laufenden Befehl ab. Nicht zum Kopieren wie sonst. Wenn etwas hängt oder endlos läuft, ist das der Notausgang.",1],
+["G","Tab-Vervollständigung",["tab","autovervollständigung","tabulator"],"das automatische Ergänzen von Befehlen und Dateinamen mit der Tab-Taste","Wenn du den Anfang eines Datei- oder Ordnernamens tippst und die Tab-Taste drückst, ergänzt das Terminal den Rest. Spart Tipparbeit und verhindert Tippfehler.",2]
+]},
+{id:"yaml",title:"YAML lesen und schreiben",cats:{G:"Grundlagen",S:"Struktur",H:"YAML in Home Assistant"},cards:[
+["G","YAML",["jammel","yamel","jaml","ylma"],"ein lesbares Textformat für Einstellungen, das mit Einrückungen arbeitet","YAML, gesprochen Jammel, ist ein Textformat für Konfigurationen. Home Assistant, ESPHome und GitHub Actions nutzen es. Es soll für Menschen gut lesbar sein und arbeitet mit Einrückungen statt Klammern.",1],
+["S","Schlüssel-Wert-Paar",["key value","schlüssel wert","key"],"eine Zeile aus Name, Doppelpunkt und Wert, etwa name: Wohnzimmer","Das Grundelement in YAML ist ein Schlüssel-Wert-Paar: links der Name, dann ein Doppelpunkt, ein Leerzeichen, dann der Wert. Zum Beispiel name Doppelpunkt Wohnzimmer. Das Leerzeichen nach dem Doppelpunkt ist Pflicht.",1],
+["S","Einrückung",["indentation","einrücken","leerzeichen"],"die Leerzeichen am Zeilenanfang, die zeigen, was zu was gehört","Die Einrückung bestimmt in YAML die Struktur: Was weiter eingerückt ist, gehört zum Eintrag darüber. Üblich sind zwei Leerzeichen pro Ebene. Tabulatoren sind verboten. Die meisten YAML-Fehler sind falsche Einrückungen.",1],
+["S","Liste",["list","aufzählung","bindestrich"],"mehrere Einträge untereinander, jeder beginnt mit einem Bindestrich","Eine Liste in YAML besteht aus Zeilen, die mit Bindestrich und Leerzeichen beginnen. Zum Beispiel mehrere Auslöser einer Automation, jeder mit eigenem Bindestrich.",1],
+["S","Verschachtelung",["nesting","verschachtelt","ebene"],"Einträge in Einträgen, erkennbar an tieferer Einrückung","Verschachtelung heißt, ein Eintrag enthält weitere Einträge, die tiefer eingerückt sind. Zum Beispiel enthält eine Automation einen Bereich trigger, und darin stehen die einzelnen Auslöser.",2],
+["G","Kommentar",["comment","raute","hashtag"],"eine Notiz hinter einer Raute, die vom Programm ignoriert wird","Alles hinter einer Raute ist ein Kommentar und wird ignoriert. Perfekt, um sich zu notieren, warum eine Einstellung so ist, oder um eine Zeile testweise abzuschalten.",1],
+["S","String",["zeichenkette","text","anführungszeichen"],"ein Textwert, bei Sonderzeichen in Anführungszeichen","Ein String ist ein Textwert. Meist braucht YAML keine Anführungszeichen, aber bei Sonderzeichen wie Doppelpunkt, Raute oder bei Werten wie on und off sollte man welche setzen, damit sie als Text gelesen werden.",2],
+["S","Boolean",["wahr falsch","true false","bool"],"ein Wahr-oder-falsch-Wert, geschrieben als true oder false","Ein Boolean ist ein Ja-Nein-Wert: true oder false. Achtung: Ältere YAML-Leser deuten auch yes, no, on und off als wahr und falsch. Wer den Text on meint, schreibt ihn in Anführungszeichen.",3],
+["H","configuration.yaml",["configuration","konfigurationsdatei","config"],"die Hauptkonfigurationsdatei von Home Assistant","Die configuration.yaml ist die zentrale Einstellungsdatei von Home Assistant. Vieles klickt man heute in der Oberfläche, aber manche Dinge stehen weiterhin hier. Nach Änderungen: Konfiguration prüfen und dann neu laden oder neu starten.",1],
+["H","secrets.yaml",["secrets","geheimnisse","secret"],"die Datei, in der Passwörter getrennt von der übrigen Konfiguration liegen","In die secrets.yaml kommen Passwörter und Schlüssel. In anderen Dateien schreibt man dann Ausrufezeichen secret und den Namen. So kann man seine Konfiguration teilen oder auf GitHub sichern, ohne Geheimnisse preiszugeben.",2],
+["H","include",["ausrufezeichen include","einbinden","aufteilen"],"ein Befehl, der den Inhalt einer anderen YAML-Datei an dieser Stelle einfügt","Mit Ausrufezeichen include bindet man eine andere Datei ein, etwa automations.yaml. So bleibt die Hauptdatei übersichtlich, und große Konfigurationen werden in Teile zerlegt.",3],
+["H","Konfiguration prüfen",["check config","prüfen","validieren"],"die Funktion, die vor dem Neustart YAML-Fehler aufdeckt","Unter Entwicklerwerkzeuge gibt es Konfiguration prüfen. Damit findest du Tippfehler und falsche Einrückungen, bevor ein Neustart schiefgeht. Immer vorher drücken.",2],
+["S","Mehrzeiliger Text",["pipe","senkrechter strich","block"],"ein Textblock über mehrere Zeilen, eingeleitet mit senkrechtem Strich","Mit einem senkrechten Strich nach dem Doppelpunkt beginnt ein mehrzeiliger Text, der genau so übernommen wird. Wird zum Beispiel für längere Templates oder Nachrichten genutzt.",3],
+["G","JSON",["jason","j son","dschejsen"],"ein verwandtes Datenformat mit geschweiften Klammern statt Einrückung","JSON ist der Cousin von YAML: Dieselben Daten, aber mit geschweiften Klammern, eckigen Klammern und Anführungszeichen statt Einrückungen. Viele Programme und APIs tauschen Daten in JSON aus.",2],
+["H","Dashboard-YAML",["raw configuration editor","rohkonfiguration","lovelace"],"die YAML-Ansicht eines Dashboards, in der man alle Karten als Text sieht","Jedes Home-Assistant-Dashboard kann man als YAML ansehen, über die drei Punkte und den Editor für die Rohkonfiguration, englisch Raw configuration editor. Dort siehst du alle Karten als Text, kannst sie kopieren oder von der KI umbauen lassen.",2],
+["S","Anker",["anchor","alias","und zeichen"],"eine Markierung, mit der man einen YAML-Block an anderer Stelle wiederverwendet","Mit einem Anker, dem Und-Zeichen, markiert man einen Block und kann ihn mit einem Stern an anderer Stelle wiederverwenden. Fortgeschritten, aber praktisch gegen Wiederholungen.",3]
+]}
+,
+{id:"fern",title:"Fernsteuerung: SSH, Remote Desktop und Co.",cats:{S:"SSH im Detail",D:"Bildschirm fernsteuern",T:"Tunnel und Sicherheit"},cards:[
+["S","SSH",["s s h","es es ha","secure shell"],"eine verschlüsselte Verbindung, mit der man im Terminal Befehle auf einem anderen Rechner ausführt","SSH heißt Secure Shell. Damit öffnest du von deinem Rechner aus ein Terminal auf einem anderen Gerät, zum Beispiel deinem Home-Assistant-Server, und tippst dort Befehle, als säßest du davor. Alles ist verschlüsselt. Genau das habt ihr eingerichtet, damit Befehle von einem Rechner auf dem anderen ankommen.",1],
+["S","Terminal-und-SSH-App",["terminal und ssh","ssh add on","ssh app","advanced ssh"],"die Home-Assistant-App, früher Add-on, die einen SSH-Zugang und ein Web-Terminal bereitstellt","In Home Assistant gibt es die offizielle App Terminal und SSH, früher Add-on genannt. Sie öffnet ein Terminal im Browser und erlaubt SSH-Verbindungen von anderen Rechnern. Daneben gibt es eine Community-App namens Advanced SSH und Web Terminal mit mehr Möglichkeiten, aber auch mehr Risiko, wenn man den Schutzmodus abschaltet.",1],
+["S","SSH-Schlüssel",["ssh key","schlüsselpaar","key"],"ein Paar aus öffentlichem und privatem Schlüssel, mit dem man sich ohne Passwort sicher anmeldet","Statt Passwort nutzt man bei SSH meist ein Schlüsselpaar. Erzeugt wird es mit dem Befehl ssh-keygen. Der öffentliche Schlüssel kommt auf den Server, der private bleibt auf deinem Rechner. Passt beides zusammen, bist du drin. Sicherer als Passwörter, weil man es nicht erraten kann.",1],
+["S","Öffentlicher Schlüssel",["public key","pablik key","punkt pub"],"der Teil des Schlüsselpaars, den man auf den Server legt und herzeigen darf","Der öffentliche Schlüssel, englisch Public Key, endet meist auf Punkt pub. Ihn darfst du weitergeben und auf jeden Server legen, auf den du willst. Er ist wie ein Schloss, das nur dein privater Schlüssel öffnet.",2],
+["S","Privater Schlüssel",["private key","praivet key"],"der geheime Teil des Schlüsselpaars, der nie den eigenen Rechner verlassen darf","Der private Schlüssel, englisch Private Key, ist dein Geheimnis. Er darf niemals geteilt, in einen Chat kopiert oder auf GitHub geladen werden. Wer ihn hat, kommt auf alle Server, die deinem öffentlichen Schlüssel vertrauen.",2],
+["S","authorized_keys",["authorized keys","autorisierte schlüssel"],"die Datei auf dem Server, in der die erlaubten öffentlichen Schlüssel stehen","authorized_keys ist eine Liste auf dem Server: Jeder öffentliche Schlüssel darin darf sich anmelden. In der Home-Assistant-App Terminal und SSH trägt man die Schlüssel stattdessen in deren Konfiguration ein.",3],
+["S","known_hosts",["known hosts","fingerprint","fingerabdruck"],"die Datei auf deinem Rechner, die sich merkt, welchen Servern du schon vertraust","Beim ersten Verbinden fragt SSH, ob du dem Fingerabdruck des Servers vertraust. Sagst du ja, wird er in known_hosts gespeichert. Kommt später eine Warnung, der Fingerabdruck habe sich geändert, wurde der Server neu aufgesetzt oder jemand schiebt sich dazwischen. Dann erst prüfen, nicht blind wegklicken.",3],
+["S","Port 22",["port zweiundzwanzig","ssh port"],"der Standard-Port, auf dem SSH lauscht","SSH nutzt standardmäßig Port 22. In der Home-Assistant-App stellt man den Port selbst ein, oft ebenfalls 22. Diesen Port sollte man nie per Portfreigabe ins Internet öffnen, sondern nur im Heimnetz oder über VPN nutzen.",2],
+["S","scp",["s c p","secure copy"],"ein Befehl, um Dateien verschlüsselt über SSH zu kopieren","scp, Secure Copy, kopiert Dateien über eine SSH-Verbindung von einem Rechner auf den anderen. Zum Beispiel ein Backup vom Home-Assistant-Server auf deinen Laptop.",3],
+["S","SSH-Tunnel",["port weiterleitung über ssh","tunnel"],"eine Weiterleitung, die andere Verbindungen durch eine SSH-Verbindung schickt","Mit einem SSH-Tunnel leitet man eine andere Verbindung verschlüsselt durch SSH, etwa um eine Weboberfläche zu erreichen, die nur im Heimnetz offen ist. Ein Profi-Werkzeug.",3],
+["D","Remote Desktop",["rdp","r d p","remotedesktop","er de pe"],"die Windows-Funktion, um den Bildschirm eines anderen Rechners fernzusteuern","Remote Desktop, kurz RDP, ist bei Windows eingebaut. Du siehst den kompletten Bildschirm des anderen Rechners und bedienst ihn mit Maus und Tastatur. Steuern lassen sich nur Windows-Rechner mit Pro-Version oder höher. Standard-Port ist 3389.",1],
+["D","VNC",["v n c","fau en ze"],"ein plattformübergreifendes Verfahren, um den Bildschirm eines Rechners fernzusteuern","VNC funktioniert auf Windows, Mac und Linux und zeigt den Bildschirm eines anderen Rechners. Es ist flexibel, aber oft langsamer als RDP und je nach Programm unverschlüsselt. Deshalb nur im Heimnetz oder über VPN verwenden.",2],
+["D","TeamViewer",["team viewer","anydesk","any desk"],"ein kommerzielles Programm zur Fernsteuerung, das ohne Router-Einstellungen über das Internet funktioniert","TeamViewer und AnyDesk verbinden zwei Rechner über die Server des Anbieters, deshalb muss man am Router nichts einstellen. Sehr bequem, für Privatleute teils kostenlos. Achtung: Betrüger rufen oft an und wollen, dass man ihnen so Zugriff gibt. Nie jemandem Zugang geben, der unaufgefordert anruft.",1],
+["D","Headless",["hedless","ohne bildschirm"],"ein Rechner ohne Bildschirm, den man nur über das Netzwerk bedient","Headless heißt kopflos: ein Gerät ohne Monitor und Tastatur, das man nur über das Netzwerk bedient. Dein Home-Assistant-Server ist typischerweise so ein Gerät, deshalb sind Weboberfläche und SSH so wichtig.",2],
+["T","Tailscale",["teil skeil","tail scale"],"ein Dienst, der deine Geräte über ein privates, verschlüsseltes Netz verbindet, ohne Portfreigabe","Tailscale baut auf WireGuard auf und verbindet alle deine Geräte zu einem privaten Netz, egal wo sie sind, ohne dass du am Router etwas öffnen musst. Für Home Assistant gibt es eine Tailscale-App. Dann klappen SSH, Weboberfläche oder Remote Desktop auch von unterwegs.",2],
+["T","WireGuard",["wire guard","waier gard"],"ein modernes, schnelles VPN-Verfahren, das zum Beispiel die Fritzbox eingebaut hat","WireGuard ist ein schlankes, modernes VPN-Protokoll. Die Fritzbox kann es direkt, du scannst einen QR-Code mit dem Handy und hast einen Tunnel nach Hause. Bei Anschlüssen ohne eigene öffentliche IP klappt es aber nicht ohne Weiteres.",2],
+["T","Wake on LAN",["wol","wake on lan","aufwecken"],"eine Funktion, um einen ausgeschalteten Rechner über das Netzwerk aufzuwecken","Wake on LAN schickt ein spezielles Signal, das einen schlafenden Rechner startet. Kombiniert mit Home Assistant kann man so den PC per Knopf hochfahren und dann per Remote Desktop benutzen.",3],
+["T","Kommandozeile",["cli","c l i","command line"],"die Textbedienung eines Programms, englisch Command Line Interface oder CLI","Kommandozeile, englisch Command Line Interface, kurz CLI, meint die Bedienung über Textbefehle statt über Fenster. Home Assistant hat zum Beispiel eine eigene CLI, die mit ha beginnt, etwa ha core restart.",2]
+]}
+,
+{id:"claude",title:"Mit Claude gut arbeiten",cats:{P:"Projekte und Aufbau",W:"Werkzeuge",S:"Sparsam und gut arbeiten"},cards:[
+["P","Projekt",["claude projekt","project"],"ein gemeinsamer Arbeitsraum in Claude für ein Ziel, mit eigenem Chat, Threads, Dateien und Anweisungen","Ein Projekt bündelt alles zu einem Ziel, zum Beispiel dein Home Assistant. Darin gibt es den Projektchat, einzelne Threads für Aufgaben, gemeinsame Dateien und Projektanweisungen. So musst du nicht jedes Mal alles neu erklären.",1],
+["P","Projektchat",["project chat","hauptchat"],"der Hauptchat eines Projekts, in dem du mit dem Koordinator sprichst","Im Projektchat sprichst du mit dem Koordinator, einem Claude, der den Überblick behält. Er beantwortet kurze Fragen direkt und startet für größere Aufgaben eigene Threads.",1],
+["P","Koordinator",["coordinator","koordinierender claude"],"der Claude im Projektchat, der Aufgaben verteilt und dir Ergebnisse zusammenfasst","Der Koordinator ist wie ein Projektleiter: Er nimmt deine Wünsche an, startet Threads für die Arbeit, leitet Nachträge an den richtigen Thread weiter und fasst Ergebnisse für dich zusammen.",1],
+["P","Thread",["fred","faden","aufgabe"],"ein eigener Arbeitsstrang im Projekt für genau eine Aufgabe","Ein Thread ist ein eigener Gesprächsstrang für eine Aufgabe, etwa Lernprogramm bauen. Dort arbeitet ein Claude an genau dieser Sache und meldet Ergebnisse. Mehrere Threads können parallel laufen. Eine Aufgabe pro Thread hält alles übersichtlich.",1],
+["P","Artefakt",["artifact","artefakte"],"eine von Claude erstellte, eigenständige Seite oder App mit eigenem Link","Ein Artefakt ist ein fertiges Ergebnis mit eigenem Link, etwa eine Web-App, eine Präsentation oder ein Dashboard. Es ist zunächst privat, du kannst es selbst teilen. Dieses Lernprogramm ist so ein Artefakt.",1],
+["P","Projektdateien",["project files","projektordner","dateien"],"der gemeinsame Ordner eines Projekts, auf den alle Threads zugreifen","In den Projektdateien liegen Dateien, die alle Threads sehen: Uploads, Anleitungen, Zwischenstände. Was dort liegt, bleibt über einzelne Gespräche hinweg erhalten. Gut für Anforderungslisten, Styleguides und Anleitungen.",1],
+["P","Projektanweisungen",["project instructions","anweisungen","custom instructions"],"feste Regeln für ein Projekt, die Claude bei jeder Aufgabe beachtet","Projektanweisungen sind deine Dauerregeln, zum Beispiel: Antworte auf Deutsch, erkläre für Anfänger, nutze immer mein Design-System. Einmal festgelegt, sparen sie Wiederholungen und Tokens.",2],
+["P","Gedächtnis",["memory","erinnerung"],"die Funktion, mit der sich Claude Dinge über Gespräche hinweg merken kann, falls eingeschaltet","Mit dem Gedächtnis, englisch Memory, kann sich Claude Vorlieben und Fakten über einzelne Gespräche hinaus merken. Es lässt sich in den Einstellungen ein- und ausschalten. Ist es aus, gehören wichtige Dauerinfos in Projektanweisungen oder Projektdateien.",2],
+["W","Connector",["konnektor","connectors","verbindung"],"eine Verbindung, über die Claude auf andere Dienste wie Google Drive, GitHub oder Kalender zugreift","Ein Connector verbindet Claude mit einem anderen Dienst, etwa GitHub, Google Drive oder deinem Kalender. Dann kann Claude dort lesen oder etwas tun. Gib nur die Verbindungen frei, die du wirklich brauchst.",2],
+["W","Skill",["skills","fähigkeit"],"eine gespeicherte Anleitung, die Claude für eine wiederkehrende Aufgabe lädt","Ein Skill ist eine gespeicherte Arbeitsanleitung für eine wiederkehrende Aufgabe, etwa so baue ich ein Dashboard in meinem Stil. Claude lädt sie, wenn sie passt. Spart Erklärungen und sorgt für gleichbleibende Ergebnisse.",3],
+["W","Claude Code",["claude kod","code"],"die Variante von Claude, die direkt mit Code, Dateien und Terminal arbeitet","Claude Code arbeitet direkt mit Dateien, Code und dem Terminal, auf deinem Rechner oder in der Cloud. Damit kann Claude Projekte bauen, Befehle ausführen und mit GitHub arbeiten, statt nur Code-Schnipsel zu zeigen.",2],
+["W","Entscheidungskarte",["decision card","karte zum auswählen"],"eine Auswahl mit Optionen, die Claude dir vorlegt, wenn du entscheiden sollst","Wenn eine Entscheidung bei dir liegt, legt Claude eine Karte mit zwei bis vier Optionen und einer Empfehlung vor. Ein Tipp genügt, und Claude arbeitet weiter.",3],
+["S","Planen vor Bauen",["erst planen","plan first","struktur zuerst"],"die Arbeitsweise, erst Ziel, Umfang und Struktur zu klären und dann bauen zu lassen","Erst planen, dann bauen: Sammle mit Claude zuerst Ziel, Zielgruppe, Inhalte und Muss-Anforderungen in einer Liste, lass dir einen Plan zeigen und gib dann den Bauauftrag. Spätere Wünsche gehen auf eine Ideenliste für die nächste Version. Das spart viel Umbau.",1],
+["S","Anforderungsliste",["requirements","wunschliste","lastenheft"],"eine gesammelte Liste aller Wünsche an ein Ergebnis, aufgeteilt in Muss und Kann","Eine Anforderungsliste trennt Muss, also ohne das geht es nicht, und Kann, also schön, wenn Zeit ist. Lege sie in die Projektdateien und verweise im Auftrag darauf. Neue Ideen kommen dort dazu, statt jedes Mal einen neuen Nachtrag zu schicken.",1],
+["S","Token sparen",["tokens sparen","effizient"],"möglichst wenig unnötigen Text für Claude erzeugen, damit Arbeit schneller und günstiger wird","Tokens spart man durch klare, gebündelte Aufträge, Projektanweisungen statt Wiederholungen, neue Threads für neue Themen und das Vermeiden von häufigem Umbauen. Auch: Dateien hochladen statt lange Texte abzutippen, und nur benötigte Teile anfordern.",2],
+["S","Design-Begriffe nutzen",["fachbegriffe nutzen","design sprache"],"bessere Optik erreichen, indem man Wünsche mit den richtigen Fachbegriffen beschreibt","Je genauer deine Worte, desto besser das Aussehen: statt mach es schöner lieber zweispaltiges Layout, Sidebar links, Karten im Grid, Dark Mode, eine Akzentfarbe, mehr Weißraum. Ein Screenshot oder Beispiel, das dir gefällt, hilft zusätzlich.",1],
+["S","Versionen",["version 1","mvp","erste version"],"das Aufteilen eines Vorhabens in eine kleine erste Version und spätere Erweiterungen","Statt alles auf einmal: erst eine kleine Version, die funktioniert, ausprobieren, dann gezielt erweitern. Fachleute sagen MVP, minimal brauchbares Produkt. So merkst du früh, was dir wirklich wichtig ist.",2]
+]}
+);
+/* ===== AUSSPRACHE UND ABKÜRZUNGEN =====
+   Begriff: [Abkürzung oder "", Langform oder "", so spricht man es in Deutschland, was man im Alltag benutzt]
+   Gilt für alle Themen. Eigene Themen können dasselbe als 7. Feld einer Karte mitgeben. */
+const PRON={
+"Layout":["","","Läi-aut","Man sagt Layout, englisch ausgesprochen."],
+"Sidebar":["","","Said-bar","Beides üblich: Sidebar oder Seitenleiste."],
+"Header":["","","Hedder","Fast immer Header, selten Kopfbereich."],
+"Footer":["","","Futter, mit kurzem u","Fast immer Footer."],
+"Grid":["","","Gritt","Unter Webleuten Grid, sonst Raster."],
+"Responsive":["","","Ri-sponn-siv","Man sagt responsive, auch eingedeutscht responsiv."],
+"Viewport":["","","Wju-port","Fast nur Viewport."],
+"Badge":["","","Bätsch","Man sagt Badge, gesprochen Bätsch."],
+"Breadcrumb":["","","Bredd-kramm","Meist Breadcrumb, im Deutschen auch Brotkrümel-Navigation."],
+"Button":["","","Battn","Fast immer Button, selten Schaltfläche."],
+"Toggle":["","","Toggl","Toggle oder einfach Schalter."],
+"Slider":["","","Slaider","Slider oder Schieberegler, beides üblich."],
+"Tooltip":["","","Tuul-tipp","Fast immer Tooltip."],
+"Toast":["","","Toust","Unter Entwicklern Toast, sonst Benachrichtigung."],
+"Widget":["","","Widd-schett","Man sagt Widget."],
+"Dashboard":["","","Däsch-bord","Man sagt Dashboard."],
+"Template":["","","Templeit","Template und Vorlage sind beide üblich."],
+"Hover":["","","Hower, kurzes o","Man sagt Hover oder hovern."],
+"Placeholder":["","","Pleis-holder","Placeholder oder Platzhalter."],
+"Favicon":["","","Fäwi-konn","Man sagt Favicon."],
+"Overlay":["","","Ower-läi","Man sagt Overlay."],
+"Theme":["","","Thiem, mit englischem th","Man sagt Theme, englisch ausgesprochen."],
+"CSS":["CSS","Cascading Style Sheets","Ze-Es-Es","Man sagt immer Ze-Es-Es. Die Langform sagt niemand."],
+"UI":["UI","User Interface","U-I","Man sagt U-I oder Benutzeroberfläche."],
+"UX":["UX","User Experience","U-X","Man sagt U-X, deutsch buchstabiert."],
+"HTML":["HTML","Hypertext Markup Language","Ha-Te-Em-El","Immer buchstabiert."],
+"KI":["KI","Künstliche Intelligenz","Ka-I","Man sagt KI. Englisch heißt es AI, gesprochen Äi-Ai."],
+"Sprachmodell":["LLM","Large Language Model","El-El-Em","Im Alltag Sprachmodell, unter Technikern LLM."],
+"API":["API","Application Programming Interface","A-Pe-I","Man sagt A-Pe-I, deutsch buchstabiert. Die Langform hört man kaum."],
+"Token":["","","Tou-ken","Man sagt Token, englisch ausgesprochen."],
+"Bias":["","","Bai-es","Man sagt Bias, englisch ausgesprochen, oder Verzerrung."],
+"Prompt":["","","Prommpt","Man sagt Prompt, selten Eingabe."],
+"Git":["","","Gitt, mit hartem G","Man sagt Gitt, nicht Dschitt."],
+"GitHub":["","","Gitt-Habb","Man sagt Gitt-Habb."],
+"Repository":["Repo","Repository","Ri-posi-tori, kurz Repo","Im Alltag fast immer Repo."],
+"Commit":["","","Ko-mitt, Betonung hinten","Man sagt Commit oder committen."],
+"Pull Request":["PR","Pull Request","Pull Ri-kwest, oder Pe-Er","Gesagt meist Pull Request, geschrieben oft PR."],
+"HACS":["HACS","Home Assistant Community Store","Hacks","Man sagt Hacks, wie ein Wort."],
+"gitignore":["","","Gitt-ignor","Man sagt gitignore, die Datei heißt Punkt gitignore."],
+"Home Assistant":["HA","Home Assistant","Home Assistant, kurz Ha-A","Gesprochen meist Home Assistant, geschrieben oft HA."],
+"Entität":["","","Entität","In der englischen Oberfläche heißt es Entity, auf Deutsch Entität."],
+"WLAN":["WLAN","Wireless Local Area Network","We-Lan","In Deutschland sagt man We-Lan. Im Englischen sagt man Wi-Fi, gesprochen Wai-Fai."],
+"Zigbee":["","","Sigg-bie, englisch","Man sagt Zigbee, englisch ausgesprochen."],
+"Z-Wave":["","","Zett-Weiv","In Deutschland meist Zett-Weiv."],
+"Matter":["","","Mätter","Man sagt Matter, englisch ausgesprochen."],
+"MQTT":["MQTT","Message Queuing Telemetry Transport","Em-Ku-Te-Te","Immer buchstabiert, die Langform sagt niemand."],
+"ESPHome":["","","E-Es-Pe-Home","Man sagt E-Es-Pe-Home."],
+"Heimnetz":["LAN","Local Area Network","Lan","Im Alltag Heimnetz, technisch LAN, gesprochen wie ein Wort."],
+"Internetanbieter":["ISP","Internet Service Provider","I-Es-Pe","Im Alltag Anbieter oder Provider, ISP eher in Fachtexten."],
+"IP-Adresse":["IP","Internet Protocol","I-Pe-Adresse","Man sagt I-Pe-Adresse oder einfach die IP."],
+"DHCP":["DHCP","Dynamic Host Configuration Protocol","De-Ha-Ze-Pe","Immer buchstabiert."],
+"DNS":["DNS","Domain Name System","De-En-Es","Immer buchstabiert."],
+"VPN":["VPN","Virtual Private Network","Fau-Pe-En","Immer buchstabiert, deutsch: Fau-Pe-En."],
+"HTTPS":["HTTPS","Hypertext Transfer Protocol Secure","Ha-Te-Te-Pe-Es","Buchstabiert. Das S am Ende steht für sicher."],
+"DynDNS":["DynDNS","Dynamisches DNS","Dünn-De-En-Es","Gesprochen etwa Dünn-De-En-Es, oft sagt man auch einfach dynamisches DNS. Bei der Fritzbox heißt der Dienst MyFritz."],
+"IIS":["IIS","Internet Information Services","I-I-Es","Buchstabiert. Nicht mit ISP verwechseln."],
+"Zwei-Faktor":["2FA","Zwei-Faktor-Authentifizierung","Zwei-Ef-A","Man sagt Zwei-Faktor oder Zwei-Ef-A."],
+"Reverse Proxy":["","","Ri-wörs Proxi","Man sagt Reverse Proxy."],
+"Nabu Casa":["","","Nabu Kasa","Gesagt wird Nabu Casa oder Home Assistant Cloud."],
+"Firewall":["","","Fair-woll","Man sagt Firewall."],
+"Shell":["","","Schell","Man sagt Shell."],
+"cd":["cd","change directory","Ze-De","Man sagt Ze-De."],
+"ls":["ls","list","El-Es","Man sagt El-Es."],
+"pwd":["pwd","print working directory","Pe-We-De","Man sagt Pe-We-De."],
+"sudo":["sudo","superuser do","Suu-du","Wie ein Wort: Suu-du."],
+"cat":["cat","concatenate","Kätt","Man sagt Kätt."],
+"grep":["","","Grepp","Man sagt Grepp."],
+"Strg C":["Strg C","Steuerung C","Steuerung C","Auf der Taste steht Strg, man sagt Steuerung. Englisch Control C, auf dem Mac auch Control C."],
+"YAML":["YAML","YAML Ain't Markup Language","Jämmel, reimt sich auf englisch camel","Immer als Wort, nie buchstabiert. Viele in Deutschland sagen auch Jammel."],
+"JSON":["JSON","JavaScript Object Notation","Dschej-sn, wie der Name Jason","Immer als Wort."],
+"SSH":["SSH","Secure Shell","Es-Es-Ha","Immer buchstabiert. Die Langform hört man kaum."],
+"scp":["scp","secure copy","Es-Ze-Pe","Buchstabiert."],
+"Remote Desktop":["RDP","Remote Desktop Protocol","Ri-mout Desktop, oder Er-De-Pe","Im Alltag Remote Desktop, unter Admins Er-De-Pe."],
+"VNC":["VNC","Virtual Network Computing","Fau-En-Ze","Buchstabiert."],
+"Tailscale":["","","Teil-skeil","Man sagt Tailscale."],
+"WireGuard":["","","Waier-gard","Man sagt WireGuard."],
+"TeamViewer":["","","Tiem-wjuer","Man sagt TeamViewer."],
+"Wake on LAN":["WoL","Wake on LAN","Weik on Lan","Man sagt Wake on LAN, geschrieben oft WoL."],
+"Kommandozeile":["CLI","Command Line Interface","Ze-El-I","Im Alltag Kommandozeile oder Terminal, in Doku oft CLI."],
+"Headless":["","","Hedd-less","Man sagt headless."],
+"Öffentlicher Schlüssel":["","","Pablik Kie","Meist Public Key, auf Deutsch öffentlicher Schlüssel."],
+"Privater Schlüssel":["","","Praivet Kie","Meist Private Key, auf Deutsch privater Schlüssel."],
+"Portfreigabe":["","","Portfreigabe","In der Fritzbox heißt es Portfreigabe, englisch Port Forwarding."],
+"Artefakt":["","","Artefakt","In der Claude-Oberfläche auf Englisch Artifact, gesprochen Ar-ti-fäkt."],
+"Thread":["","","Thrett, mit englischem th","Man sagt Thread, englisch ausgesprochen."],
+"Connector":["","","Konnekter","Man sagt Connector."],
+"Versionen":["MVP","Minimum Viable Product","Em-Fau-Pe","In der Produktentwicklung sagt man Em-Fau-Pe."]
+};
+
+/* ===== ABWÄGEN: mehrere Wege mit Vor- und Nachteilen =====
+   [Frage, Antwort mit Vor- und Nachteilen, Schwierigkeit 1 bis 3] */
+const COMPARE={
+design:[
+["Karte oder Kachel, wann nimmt man was?","Eine Karte zeigt mehrere Infos zu einer Sache, etwa einen Raum mit Temperatur und Licht. Vorteil: viel Inhalt an einem Ort. Nachteil: braucht Platz. Eine Kachel ist klein und gleich groß, ideal für einen einzelnen Schalter. Vorteil: aufgeräumtes Raster. Nachteil: kaum Platz für Details.",1],
+["Tabs oder Akkordeon?","Tabs passen, wenn es wenige gleichrangige Ansichten gibt, etwa Licht, Heizung, Sicherheit. Vorteil: schnelles Umschalten. Nachteil: auf dem Handy wird es eng. Ein Akkordeon passt für viele Abschnitte untereinander. Vorteil: funktioniert gut auf schmalen Bildschirmen. Nachteil: man sieht nur Überschriften und muss aufklappen.",2],
+["Modal oder Toast, um etwas mitzuteilen?","Ein Modal unterbricht und verlangt eine Entscheidung, gut für Wichtiges wie Wirklich alles ausschalten. Nachteil: nervt, wenn es zu oft kommt. Ein Toast erscheint kurz und verschwindet von selbst, gut für Bestätigungen wie Gespeichert. Nachteil: man kann ihn übersehen.",2],
+["Toggle oder Checkbox?","Ein Toggle wirkt sofort, wie ein Lichtschalter. Ideal fürs Smart Home. Eine Checkbox merkt nur vor, die Wirkung kommt erst beim Speichern, typisch in Formularen. Faustregel: sofortige Wirkung gleich Toggle, Auswahl mit Speichern gleich Checkbox.",2],
+["Dark Mode oder Light Mode fürs Dashboard?","Dark Mode blendet abends nicht und spart auf OLED-Bildschirmen Strom, gut für Wand-Tablets. Light Mode ist bei Tageslicht oft besser lesbar. Viele Dashboards schalten deshalb automatisch nach Uhrzeit oder Systemeinstellung um.",1]],
+ki:[
+["Viele kleine Nachträge oder ein strukturierter Prompt?","Viele kleine Nachträge fühlen sich natürlich an und helfen beim Denken, aber die KI muss Gebautes immer wieder umbauen. Das kostet Zeit und Tokens und erzeugt Fehler. Ein strukturierter Prompt braucht Vorarbeit, liefert dafür im ersten Wurf viel mehr. Bester Mittelweg: erst Ideen sammeln, dann ein Briefing schicken, danach gezielt in kleinen Schritten nachbessern.",1],
+["Neuen Chat starten oder im alten weitermachen?","Im alten Chat kennt die KI den Zusammenhang, das spart Erklärungen. Aber sehr lange Chats werden unscharf, weil das Kontextfenster voll läuft. Ein neuer Chat ist sauber, braucht aber eine kurze Zusammenfassung des Stands. Faustregel: neues Thema, neuer Chat.",2],
+["KI selbst handeln lassen oder nur Vorschläge machen lassen?","Ein Agent, der selbst handelt, spart viel Arbeit, kann aber auch Fehler direkt umsetzen. Nur Vorschläge sind sicherer, kosten dich aber Zeit beim Übertragen. Faustregel: Lesen und Entwürfe darf die KI selbst, Löschen, Bezahlen und Änderungen an Router oder Türschloss bestätigst du selbst.",2]],
+git:[
+["Direkt auf main arbeiten oder einen Branch anlegen?","Direkt auf main ist schnell und für ein privates Ein-Personen-Projekt oft okay. Nachteil: Ein Fehler landet sofort im Hauptstand. Ein Branch kostet einen Schritt mehr, schützt aber den funktionierenden Stand und erlaubt Pull Requests mit Prüfung.",2],
+["Home-Assistant-Konfiguration auf GitHub sichern oder nur normale Backups?","Normale Backups sichern alles inklusive Datenbank und lassen sich mit einem Klick zurückspielen. Git auf GitHub zeigt dagegen genau, welche Zeile sich wann geändert hat. Nachteil: Man muss aufpassen, dass Geheimnisse nicht hochgeladen werden. Am besten beides: Backups für den Notfall, Git für die Nachvollziehbarkeit.",2],
+["Merge oder Revert, wenn etwas schiefging?","Revert macht einen Commit rückgängig, indem ein neuer Gegen-Commit entsteht. Die Geschichte bleibt ehrlich und nichts geht verloren. Ein Merge führt Zweige zusammen und ist kein Rückgängig-Werkzeug. Zum Zurücknehmen also Revert.",3]],
+smarthome:[
+["WLAN, Zigbee oder Matter über Thread für neue Geräte?","WLAN-Geräte brauchen keinen Zusatz-Stick und sind billig, belasten aber das WLAN und brauchen eher viel Strom, schlecht für Batteriesensoren. Zigbee ist stromsparend und bildet ein Mesh, braucht aber einen Stick. Matter über Thread ist herstellerübergreifend und zukunftssicher, braucht einen Thread Border Router, und manche Funktionen sind noch eingeschränkt. Häufiger Mix: Zigbee für Sensoren, WLAN für Steckdosen mit Strommessung.",2],
+["Zigbee mit ZHA oder mit Zigbee2MQTT?","ZHA ist direkt in Home Assistant eingebaut und schnell eingerichtet. Zigbee2MQTT unterstützt oft mehr Geräte und Details, braucht aber zusätzlich einen MQTT-Broker und eine eigene App. Für Einsteiger ZHA, für Bastler mit exotischen Geräten Zigbee2MQTT.",3],
+["Automation in der Oberfläche oder in YAML schreiben?","Die Oberfläche ist einsteigerfreundlich und verhindert Tippfehler. YAML ist schneller zum Kopieren, Teilen und für komplexe Logik. Das Schöne: Jede Automation lässt sich in der Oberfläche auch als YAML anzeigen, man kann also wechseln.",1],
+["Szene, Skript oder Automation?","Eine Szene speichert nur Zustände, etwa Licht 30 Prozent. Ein Skript ist eine Abfolge mit Logik, etwa erst Rollladen, dann warten, dann Licht, aber ohne eigenen Auslöser. Eine Automation hat einen Auslöser und startet selbst. Oft kombiniert man: Automation startet Skript, Skript ruft Szene auf.",2]],
+netz:[
+["Fernzugriff auf Home Assistant: Nabu Casa, VPN oder Portfreigabe mit Reverse Proxy?","Nabu Casa kostet ein Abo, ist aber in Minuten eingerichtet und sicher. Ein VPN wie WireGuard in der Fritzbox oder Tailscale ist kostenlos und sehr sicher, muss aber auf jedem Handy aktiv sein. Portfreigabe mit Reverse Proxy ist am flexibelsten, aber auch am riskantesten und wartungsintensivsten. Für Einsteiger: Nabu Casa oder Tailscale.",1],
+["Feste IP im Router vergeben oder am Gerät einstellen?","Im Router, also per DHCP-Reservierung, ist es zentral an einem Ort und Konflikte sind ausgeschlossen. Am Gerät selbst eingestellt funktioniert es auch ohne DHCP, aber man muss sicherstellen, dass die Adresse außerhalb des Bereichs liegt, den der Router verteilt. Einsteigern empfiehlt sich der Router.",2],
+["Smart-Home-Geräte im normalen WLAN oder in einem getrennten Netz?","Im normalen WLAN ist alles einfach, Home Assistant findet die Geräte automatisch. Ein getrenntes Netz schützt deine Rechner vor billigen, schlecht gewarteten Geräten, macht aber das Finden und Verbinden schwieriger. Anfänger starten im normalen Netz, Fortgeschrittene trennen.",3]],
+terminal:[
+["Terminal oder grafische Oberfläche?","Die grafische Oberfläche ist anschaulich und verzeiht Fehler eher. Das Terminal ist schneller, lässt sich automatisieren und funktioniert auch auf Geräten ohne Bildschirm. Nachteil: Ein falscher Befehl wird sofort und ohne Rückfrage ausgeführt.",1],
+["Dateien im Terminal mit nano bearbeiten oder mit einem Editor wie der File-Editor-App oder VS Code?","nano ist überall da und braucht nichts weiter, ist aber spartanisch. Die File-Editor-App oder die Studio-Code-Server-App in Home Assistant bieten Farben, Fehlerhinweise und Maus. Für kleine Änderungen nano, für größere ein richtiger Editor.",2]],
+yaml:[
+["YAML-Datei oder Einstellungen in der Oberfläche?","Die Oberfläche ist sicher, man kann kaum Syntaxfehler machen. YAML ist schneller zum Kopieren und Sichern und kann manches, was die Oberfläche nicht anbietet. Nachteil: Ein falsches Leerzeichen und die Konfiguration lädt nicht.",1],
+["Alles in configuration.yaml oder mit include aufteilen?","Eine Datei ist am Anfang übersichtlich. Wächst sie, findet man nichts mehr. Mit include in Teildateien aufgeteilt bleibt es ordentlich, aber man muss wissen, wo was liegt.",3]],
+claude:[
+["Viele kleine Nachträge im Chat oder erst eine Anforderungsliste?","Nachträge sind spontan und gut zum Ideenfinden, aber jedes Mal muss Claude Fertiges umbauen. Eine Anforderungsliste kostet anfangs zehn Minuten, spart dann aber viel Umbau, Tokens und Fehler. Mittelweg: Ideen ruhig spontan an Claude schicken, aber mit dem Hinweis bitte nur sammeln, noch nicht bauen.",1],
+["Alles in einem Thread oder für jede Aufgabe einen eigenen?","Ein Thread für alles hat den ganzen Zusammenhang, wird aber lang und unscharf. Ein Thread pro Aufgabe bleibt fokussiert, und Gemeinsames liegt in Projektdateien und Projektanweisungen. Empfehlung: eine Aufgabe pro Thread.",2],
+["Wiederkehrende Regeln jedes Mal schreiben, als Projektanweisung oder als Skill?","Jedes Mal schreiben ist flexibel, kostet aber Zeit und Tokens. Projektanweisungen gelten automatisch im ganzen Projekt, ideal für Sprache und Stil. Ein Skill lohnt sich für eine wiederholte Arbeitsweise, die du auch in anderen Projekten brauchst.",3]],
+fern:[
+["SSH, Remote Desktop oder VNC?","SSH gibt dir nur ein Terminal, ist aber schlank, sehr sicher und perfekt für Server wie Home Assistant. Remote Desktop zeigt den ganzen Windows-Bildschirm, flüssig, aber nur mit Windows Pro als Ziel. VNC zeigt ebenfalls den Bildschirm und läuft auf allen Systemen, ist aber oft langsamer und muss gut abgesichert werden.",1],
+["TeamViewer oder AnyDesk oder eigene Lösung mit Tailscale und Remote Desktop?","TeamViewer und AnyDesk funktionieren sofort ohne Router-Einstellungen, ideal um Oma zu helfen. Nachteil: Abhängigkeit vom Anbieter, Lizenzregeln, und Betrüger nutzen sie gern. Tailscale plus Remote Desktop oder SSH braucht etwas Einrichtung, läuft dann aber kostenlos und ohne fremde Vermittler.",2],
+["SSH mit Passwort oder mit Schlüssel?","Ein Passwort ist schnell eingerichtet, kann aber erraten oder abgegriffen werden. Ein Schlüsselpaar braucht einmal ssh-keygen und das Eintragen des öffentlichen Schlüssels, ist dann aber bequemer und viel sicherer. Empfehlung: Schlüssel, und den privaten Schlüssel nie weitergeben.",2],
+["Tailscale oder WireGuard in der Fritzbox?","WireGuard in der Fritzbox braucht keinen Fremddienst, funktioniert aber nur, wenn dein Anschluss von außen erreichbar ist. Tailscale funktioniert fast immer, auch ohne eigene öffentliche IP, verlässt sich aber für die Koordination auf den Anbieter.",3]]
+};
+
+BUILTIN.forEach(d=>{d.compare=COMPARE[d.id]||[]});
+let DECKS=BUILTIN.slice(),deck,CATS,D;
+try{DECKS=DECKS.concat(JSON.parse(localStorage.getItem("dv-decks")||"[]"))}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const PRESETS={car:{hear:1,speak:1,see:0},quiet:{hear:0,speak:0,see:1},phones:{hear:1,speak:0,see:1},home:{hear:1,speak:1,see:1}};
+const st={mode:"learn",run:false,gen:0,queue:[],i:0,cats:new Set(),rate:1,pause:6,loop:true,voice:null,pending:null,prof:{...PRESETS.home},useClaude:false};
+try{const s=JSON.parse(localStorage.getItem("dv")||"{}");Object.assign(st,{rate:s.rate||1,pause:s.pause||6,loop:s.loop!==false});if(s.cats)st.cats=new Set(s.cats);if(s.prof)st.prof=s.prof}catch(e){}
+const save=()=>{try{localStorage.setItem("dv",JSON.stringify({rate:st.rate,pause:st.pause,loop:st.loop,cats:[...st.cats],prof:st.prof}))}catch(e){}persist()};
+$("rateIn").value=st.rate;$("pauseIn").value=st.pause;$("loopIn").checked=st.loop;
+const fmt=n=>String(n).replace(".",",");$("rateV").textContent=fmt(st.rate);$("pauseV").textContent=st.pause;
+function loadDeck(id,keepCats){deck=DECKS.find(d=>d.id==id)||DECKS[0];
+  D=deck.cards.map(c=>[String(c[0]),String(c[1]),Array.isArray(c[2])?c[2]:[],String(c[3]||""),String(c[4]||c[3]||""),Math.max(1,Math.min(3,parseInt(c[5])||1)),Array.isArray(c[6])?c[6]:(PRON[c[1]]||null)]);
+  if(!Array.isArray(deck.compare))deck.compare=[];
+  CATS={...deck.cats};D.forEach(c=>{if(!CATS[c[0]])CATS[c[0]]=c[0]});
+  if(!keepCats||![...st.cats].some(k=>CATS[k]))st.cats=new Set(Object.keys(CATS));
+  $("deckIn").innerHTML=DECKS.map(d=>`<option value="${esc(d.id)}">${esc(d.title)}</option>`).join("");$("deckIn").value=deck.id;
+  $("cats").innerHTML=Object.entries(CATS).map(([k,v])=>`<label class="chk"><input type="checkbox" data-c="${esc(k)}" ${st.cats.has(k)?"checked":""}> ${esc(v)}</label>`).join("");
+  $("list").innerHTML=Object.entries(CATS).map(([k,v])=>`<li><b style="color:var(--acc)">${esc(v)}</b></li>`+D.filter(d=>d[0]==k).map(d=>`<li><b>${esc(d[1])}</b>${esc(d[3])}</li>`).join("")).join("");
+  $("sub").textContent=deck.title;try{localStorage.setItem("dv-deck",deck.id)}catch(e){}}
+let savedDeck="design";try{savedDeck=localStorage.getItem("dv-deck")||"design"}catch(e){}
+loadDeck(savedDeck,true);
+
+// ---------- Spielstand ----------
+let PR={};try{PR=JSON.parse(localStorage.getItem("dv-prog")||"{}")}catch(e){}
+PR={xp:0,streak:0,day:"",best:0,badges:[],box:{},pod:0,rounds:0,aiBest:0,stage:{},...PR};
+let combo=0;const news=[];
+const saveP=()=>{try{localStorage.setItem("dv-prog",JSON.stringify(PR))}catch(e){}persist()};
+const dstr=d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+const key=c=>deck.id+"|"+(c.length==3?"cmp|"+c[0]:c[1]);
+const mastered=()=>D.filter(c=>(PR.box[key(c)]||0)>=4).length;
+const lvl=x=>Math.floor(Math.sqrt(x/25))+1,lvlXp=l=>25*(l-1)**2;
+const BADGES=[
+ ["start","Erste Schritte","Die ersten 10 XP gesammelt",p=>p.xp>=10],
+ ["pod","Podcast-Hörer","Einen Erklär-Durchgang komplett gehört",p=>p.pod>=1],
+ ["c5","Warmgelaufen","5 richtig am Stück",p=>p.best>=5],
+ ["c10","Im Flow","10 richtig am Stück",p=>p.best>=10],
+ ["c20","Unaufhaltsam","20 richtig am Stück",p=>p.best>=20],
+ ["s3","Dranbleiber","3 Tage in Folge geübt",p=>p.streak>=3],
+ ["s7","Wochenserie","7 Tage in Folge geübt",p=>p.streak>=7],
+ ["m10","Sammler","10 Begriffe gemeistert",p=>mastered()>=10],
+ ["mall","Meister","Alle Begriffe eines Themas gemeistert",p=>D.length>0&&mastered()>=D.length],
+ ["r5","Rundendreher","5 Quizrunden beendet",p=>p.rounds>=5],
+ ["ai8","Profi-Sprech","Eine KI-Übung mit 8 oder mehr Punkten",p=>p.aiBest>=8],
+ ["l5","Level 5","Level 5 erreicht",p=>lvl(p.xp)>=5],
+ ["l10","Level 10","Level 10 erreicht",p=>lvl(p.xp)>=10],
+ ["st2","Aufsteiger","Stufe 2 in einem Thema freigeschaltet",p=>Object.values(p.stage).some(v=>v>=2)],
+ ["st3","Profi","Stufe 3 in einem Thema freigeschaltet",p=>Object.values(p.stage).some(v=>v>=3)]];
+function hud(){const l=lvl(PR.xp),a=lvlXp(l),z=lvlXp(l+1);$("hLvl").textContent="Level "+l;$("hXp").style.width=((PR.xp-a)/(z-a)*100)+"%";
+  $("hXpT").textContent=`${PR.xp} XP, noch ${z-PR.xp} bis Level ${l+1}`;$("hStreak").textContent=PR.streak;$("hMast").textContent=`${mastered()}/${D.length}`;$("hCombo").textContent=combo;
+  $("badges").innerHTML=BADGES.map(([id,n,d])=>{const on=PR.badges.includes(id);return`<li class="${on?"":"off"}"><b>${on?"★ ":""}${n}</b>${d}</li>`}).join("")}
+let popT;function pop(t){$("pop").textContent=t;$("pop").classList.add("on");clearTimeout(popT);popT=setTimeout(()=>$("pop").classList.remove("on"),1900)}
+function touchDay(){const t=dstr(new Date());if(PR.day==t)return;const y=new Date();y.setDate(y.getDate()-1);PR.streak=PR.day==dstr(y)?PR.streak+1:1;PR.day=t;if(PR.streak>1)news.push(`Tag ${PR.streak} in Folge. Stark!`)}
+function checkBadges(){for(const[id,n,d,t]of BADGES)if(!PR.badges.includes(id)&&t(PR)){PR.badges.push(id);news.push(`Neues Abzeichen: ${n}. ${d}.`)}}
+function addXP(n,label){touchDay();const l0=lvl(PR.xp);PR.xp+=n;pop(`+${n} XP${label?" · "+label:""}`);if(lvl(PR.xp)>l0)news.push(`Level ${lvl(PR.xp)} erreicht!`);checkBadges();saveP();hud()}
+function grade(c,ok){const k=key(c),b0=PR.box[k]||0;PR.box[k]=ok?Math.min(5,b0+1):Math.max(0,b0-2);st.asked++;
+  if(ok){st.right++;combo++;PR.best=Math.max(PR.best,combo);if([5,10,20,30].includes(combo))news.push(`${combo} richtig am Stück!`);addXP(10+Math.min(combo,10)*2,combo>=3?`${combo} am Stück`:"richtig")}
+  else{combo=0;checkBadges();saveP();hud()}checkStage()}
+function checkStage(){const s=PR.stage[deck.id]||1,max=Math.max(...D.map(c=>c[5]));if(s>=max)return;
+  const cur=D.filter(c=>c[5]<=s);if(cur.filter(c=>(PR.box[key(c)]||0)>=2).length/cur.length<.7)return;
+  PR.stage[deck.id]=s+1;const n=D.filter(c=>c[5]==s+1).length;news.push(`Stufe ${s+1} freigeschaltet! Ab jetzt kommen ${n} neue, schwierigere Begriffe dazu.`);saveP();hud()}
+async function announce(g){while(news.length){const t=news.shift();pop(t);beepPart();await say(t,g)}}
+function roundEnd(){PR.rounds++;checkBadges();saveP();hud();
+  return st.asked?`Runde geschafft: ${st.right} von ${st.asked} richtig, plus ${PR.xp-st.xp0} XP.`:`Runde geschafft, plus ${PR.xp-st.xp0} XP.`}
+
+// ---------- Stimme ----------
+const synth=window.speechSynthesis;
+function loadVoices(){if(!synth)return;const v=synth.getVoices().filter(x=>/^de/i.test(x.lang));st.voices=v;
+  const pref=v.find(x=>/google/i.test(x.name))||v.find(x=>/anna|petra|helena|katja/i.test(x.name))||v[0];if(!st.voice)st.voice=pref;
+  $("voiceIn").innerHTML=(T?'<option value="claude">Claude-Stimme (natürlicher)</option>':"")+(v.length?v.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join(""):'<option value="0">Browser-Stimme</option>');
+  $("voiceIn").value=st.useClaude?"claude":String(Math.max(0,v.indexOf(st.voice)))}
+$("voiceIn").onchange=e=>{st.useClaude=e.target.value=="claude";if(!st.useClaude&&st.voices)st.voice=st.voices[+e.target.value]};
+let T=null,DI=null,AI=null;
+const use=n=>window.claude&&claude.use?Promise.resolve(claude.use(n)).catch(()=>null):Promise.resolve(null);
+use("tts").then(t=>{T=t;if(t){st.useClaude=true;try{t.onState(({state})=>{if(state=="speaking")st.ttsStarted=true})}catch(e){}}loadVoices()});
+use("dictation").then(d=>{DI=d;wireDict();applyProf()});
+use("sample").then(s=>{AI=s;applyProf()});
+if(synth){loadVoices();synth.onvoiceschanged=loadVoices}
+
+function speakOne(t,g){return new Promise(res=>{if(!synth||g!==st.gen)return res();const u=new SpeechSynthesisUtterance(t);u.lang="de-DE";if(st.voice)u.voice=st.voice;u.rate=st.rate;
+  let done=false,heard=false;u.onstart=()=>{heard=true;st.synthOk=true};const fin=()=>{if(!done){done=true;clearTimeout(to);res()}};u.onend=fin;u.onerror=fin;
+  const to=setTimeout(()=>{if(!heard&&!st.synthOk)noSound();fin()},Math.max(4000,t.length*140/st.rate));try{synth.resume()}catch(e){}synth.speak(u)})}
+function noSound(){if(st.noSoundShown)return;st.noSoundShown=true;
+  $("sHeard").textContent="Kein Ton? Lautstärke prüfen, beim iPhone den Stummschalter, und in den Einstellungen eine andere Stimme wählen. Oder Profil „Leise“ nehmen."}
+// Claude-Stimme mit Zeitlimit: hängt sie oder lehnt sie ab, übernimmt die Browser-Stimme
+function ttsTry(t,g){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;clearTimeout(to);clearTimeout(chk);res(v)}};
+  st.ttsStarted=false;
+  const chk=setTimeout(()=>{if(!st.ttsStarted){try{T.stop()}catch(e){}fin("nostart")}},5000);
+  const to=setTimeout(()=>{try{T.stop()}catch(e){}fin("timeout")},8000+t.length*120/st.rate);
+  Promise.resolve().then(()=>T.speak(t,{language:"de",rate:st.rate})).then(()=>fin("ok"),e=>fin((e&&e.code)||"error"))})}
+async function say(t,g){if(!st.prof.hear||!t)return;t=String(t);
+  if(T&&st.useClaude){const r=await ttsTry(t.slice(0,1990),g);if(r=="ok"||g!==st.gen||r=="viewer_stopped")return;
+    st.ttsFails=(st.ttsFails||0)+1;if(r=="not_granted"||st.ttsFails>=2){st.useClaude=false;loadVoices()}}
+  for(const s of String(t).match(/[^.!?:]+[.!?:]?/g)||[t]){if(g!==st.gen)return;await speakOne(s.trim(),g)}}
+function hush(){synth&&synth.cancel();if(T)try{T.stop()}catch(e){}}
+const wait=(ms,g)=>new Promise(r=>{const t0=Date.now();const iv=setInterval(()=>{if(g!==st.gen||Date.now()-t0>=ms){clearInterval(iv);r()}},100)});
+
+// ---------- Töne ----------
+let ac;function tone(f,ms,type="sine",vol=.18){if(!st.prof.hear)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+ms/1000);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+ms/1000)}catch(e){}}
+const beepAsk=()=>{tone(660,160);setTimeout(()=>tone(880,220),170)};
+const beepOk=()=>{tone(784,140);setTimeout(()=>tone(1046,260),150)};
+const beepNo=()=>tone(220,320,"triangle",.15);
+const beepPart=()=>{tone(523,180);setTimeout(()=>tone(659,180),190);setTimeout(()=>tone(784,300),380)};
+
+// ---------- Bildschirm wach halten ----------
+let lock;async function keepAwake(on){try{if(on&&navigator.wakeLock&&!lock){lock=await navigator.wakeLock.request("screen");lock.addEventListener("release",()=>lock=null)}if(!on&&lock){await lock.release();lock=null}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(st.run&&document.visibilityState=="visible")keepAwake(true)});
+
+// ---------- Profile ----------
+const P=()=>st.prof;
+const audioLoop=()=>P().hear&&(P().speak||!P().see);
+const canMode=m=>m=="ab"?D.filter(c=>c[6]&&c[6][0]&&c[6][1]).length>=2&&(P().hear||P().see):m=="cmp"?!!(deck.compare&&deck.compare.length)&&(P().hear||P().see):m=="learn"?(P().hear||P().see):m=="ai"?(!!deck.ai&&(P().see||(P().hear&&P().speak&&!!DI))):(P().hear||P().see);
+function applyProf(){const p=P();
+  document.querySelectorAll("#tg button").forEach(b=>b.setAttribute("aria-pressed",!!p[b.dataset.k]));
+  const match=Object.entries(PRESETS).find(([k,v])=>v.hear==p.hear&&v.speak==p.speak&&v.see==p.see);
+  document.querySelectorAll("#pre button").forEach(b=>b.setAttribute("aria-pressed",!!match&&b.dataset.p==match[0]));
+  document.body.classList.toggle("car",!p.see);
+  document.querySelectorAll(".modes button").forEach(b=>b.hidden=!canMode(b.dataset.m));
+  if(!canMode(st.mode))setMode("learn");
+  $("pW").hidden=!p.see;$("pD").hidden=!p.see;$("pL").hidden=!(p.hear||p.see);
+  $("ansIn").hidden=!p.see;$("mic").hidden=!(p.speak&&DI);
+  let t;
+  if(!p.hear&&!p.see)t="Ohne Hören und ohne Hinschauen geht leider nichts. Schalte eins davon an.";
+  else if(!p.see)t="Nur Ohren und Stimme: Ich lese vor, du antwortest laut, nach der Bedenkzeit kommt die Lösung. Einmal Start tippen, dann Handy weglegen.";
+  else if(!p.hear&&!p.speak)t="Ganz leise: kein Ton, Antworten zum Antippen und Lesen.";
+  else if(!p.speak)t="Du hörst zu und tippst deine Antworten an.";
+  else if(!p.hear)t="Kein Ton: Fragen zum Lesen, Antworten zum Antippen.";
+  else t="Alles an: Vorlesen, laut antworten, Bilder anschauen.";
+  if(st.mode=="ai"&&!AI)t+=" Die KI-Übung braucht die Claude-App oder claude.ai.";
+  $("pinfo").textContent=t}
+$("pre").onclick=e=>{const b=e.target.closest("button");if(!b)return;stop();st.prof={...PRESETS[b.dataset.p]};applyProf();save();resetView()};
+$("tg").onclick=e=>{const b=e.target.closest("button");if(!b)return;stop();st.prof[b.dataset.k]=st.prof[b.dataset.k]?0:1;applyProf();save();resetView()};
+
+// ---------- Anzeige ----------
+const MODE={learn:"Erklären",t2d:"Was ist das?",d2t:"Wie heißt das?",mix:"Gemischt",ab:"Abkürzungen und Aussprache",cmp:"Abwägen",ai:"Übung mit KI"};
+function show(term,txt,heard=""){$("sTerm").textContent=term;$("sTxt").textContent=txt;$("sHeard").textContent=heard;
+  const n=st.queue.length;$("sCount").textContent=n?`${Math.min(st.i+1,n)} von ${n}`:"";$("sBar").style.width=n?(st.i/n*100)+"%":"0";$("sMode").textContent=MODE[st.mode]+" · Stufe "+Math.min(stage(),Math.max(...D.map(c=>c[5])))}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const stage=()=>st.allStages?9:(PR.stage[deck.id]||1);
+const pool=()=>D.filter(d=>st.cats.has(d[0])&&d[5]<=stage());
+const isAb=c=>!!(c[6]&&c[6][0]&&c[6][1]);
+const near=()=>{const u=D.filter(d=>d[5]<=stage());return u.length>=4?u:D};
+const cmpPool=()=>(deck.compare||[]).filter(x=>(x[2]||1)<=stage());
+function build(){const p=pool(),weak=a=>shuffle(a.slice()).sort((x,y)=>(PR.box[key(x)]||0)-(PR.box[key(y)]||0)).slice(0,ROUND);
+  if(st.mode=="learn")st.queue=p.map(c=>({c,dir:"learn"})).concat(cmpPool().map(c=>({c,dir:"cmpl"})));
+  else if(st.mode=="ab"){let a=p.filter(isAb);if(a.length<4)a=D.filter(c=>isAb(c)&&st.cats.has(c[0]));if(a.length<4)a=D.filter(isAb);st.queue=weak(a).map(c=>({c,dir:Math.random()<.5?"a2f":"f2a"}))}
+  else if(st.mode=="cmp")st.queue=weak(cmpPool().length?cmpPool():deck.compare).map(c=>({c,dir:"cmp"}));
+  else st.queue=weak(p).map(c=>({c,dir:st.mode=="mix"?(stage()>1&&Math.random()<.5?"d2t":"t2d"):st.mode}));
+  st.i=0;st.right=0;st.asked=0;st.xp0=PR.xp}
+const ROUND=10;
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+function resetView(){$("mc").className="";$("mc").innerHTML="";$("rate").hidden=true;st.queue=[];st.i=0;setPlay();
+  if(st.mode!="ai")show(MODE[st.mode],"Tippe auf Start.")}
+function setMode(m){st.mode=m;document.querySelectorAll(".modes button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.m==m));document.body.classList.toggle("p",m=="ai");
+  if(m=="ai")show("Übung mit KI",P().see?"Wähle unten eine Übung.":"Tippe auf „Übersetze in Fachsprache“. Ich beschreibe dir eine Seite, dann tippst du aufs Mikrofon und antwortest.")}
+
+// ---------- Hörmodus: vorlesen, Pause, Lösung ----------
+async function intro(g){const n=st.queue.length;show(MODE[st.mode],"Es geht los. Ich erkläre dir kurz, wie es läuft …","Spricht …");
+  if(st.mode=="learn")await say(`Willkommen zu deinem Lern-Podcast. Thema: ${deck.title}. Ich erkläre dir jetzt ${n} Begriffe, jeweils ausführlich. Du musst nichts tun, einfach zuhören. Danach kannst du im Quiz testen, was hängen geblieben ist. Los geht's.`,g);
+  else if(st.mode=="t2d")await say(`Neue Runde mit ${n} Fragen. Quiz: Was ist das? Ich sage dir einen Begriff. Nach dem Signalton erklärst du laut, was er bedeutet. Nach ${st.pause} Sekunden sage ich dir die Lösung.`,g);
+  else if(st.mode=="d2t")await say(`Neue Runde mit ${n} Fragen. Quiz: Wie heißt das? Ich beschreibe dir etwas. Nach dem Signalton sagst du laut den Fachbegriff. Nach ${st.pause} Sekunden kommt die Lösung.`,g);
+  else if(st.mode=="ab")await say(`Neue Runde mit ${n} Fragen zu Abkürzungen und Aussprache. Mal sage ich die Abkürzung und du sagst, wofür sie steht, mal umgekehrt. Danach sprichst du die richtige Aussprache nach.`,g);
+  else if(st.mode=="cmp")await say(`Abwägen. Ich stelle dir eine Frage, bei der es mehrere Wege gibt. Überlege laut Vor- und Nachteile. Du hast etwas mehr Zeit, dann sage ich dir eine mögliche Antwort.`,g);
+  else await say(`Gemischtes Quiz. Mal sage ich den Begriff und du erklärst ihn, mal beschreibe ich und du nennst den Begriff. Nach dem Signalton bist du dran.`,g)}
+async function step(g){const q=st.queue[st.i],c=q.c;
+  if(q.dir=="learn"){const prev=st.queue[st.i-1];
+    if(!prev||prev.c[0]!=c[0]){show(CATS[c[0]],"Neues Thema");beepPart();await wait(900,g);await say(`Thema: ${CATS[c[0]]}.`,g);await wait(600,g)}
+    show(c[1],c[4]);await say(`${c[1]}.`,g);await wait(700,g);await say(c[4],g);await wait(500,g);
+    const pr=c[6];if(pr){$("sHeard").textContent=pr[2]?"Aussprache: "+pr[2]:"";let t="";if(pr[0]&&pr[1])t+=`Abkürzung: ${pr[0]}, ausgeschrieben ${pr[1]}. `;if(pr[2])t+=`Gesprochen: ${pr[2]}. `;if(pr[3])t+=pr[3];await wait(400,g);await say(t,g)}
+    if(c[4]!=c[3])await say(`Kurz gesagt: ${c[1]} ist ${c[3]}.`,g);if(g!==st.gen)return;addXP(2,"zugehört");await announce(g);await wait(1500,g);return}
+  if(q.dir=="cmpl"){const prev=st.queue[st.i-1];
+    if(!prev||prev.dir!="cmpl"){show("Abwägen","Oft gibt es mehrere richtige Wege.");beepPart();await wait(900,g);await say("Zum Schluss: Abwägungen. Oft gibt es mehrere richtige Wege, jeder mit Vor- und Nachteilen.",g);await wait(600,g)}
+    show("Abwägen",c[0]);await say(c[0],g);await wait(1200,g);show("Abwägen",c[1]);await say(c[1],g);if(g!==st.gen)return;addXP(2,"zugehört");await announce(g);await wait(1500,g);return}
+  const Q=qa(q);show(Q.big,Q.small);
+  await say(Q.ask,g);if(g!==st.gen)return;beepAsk();
+  const ms=st.pause*1000*(q.dir=="cmp"?2.5:1),t0=Date.now(),heard=q.dir=="cmp"?null:await listen(ms,g);if(g!==st.gen)return;
+  if(!heard){const rest=ms-(Date.now()-t0);if(rest>0)await wait(rest,g);if(g!==st.gen)return;tone(440,120)}
+  let v="";if(heard){const ok=judge(c,q.dir,heard);ok?beepOk():beepNo();v=ok?"Richtig! ":"Nicht ganz. ";grade(c,ok);if(!ok)st.queue.push({c,dir:q.dir})}
+  show(Q.solBig,Q.solTxt,heard?"Gehört: "+heard:Q.pron);
+  await say(v+(q.dir=="cmp"?"Mögliche Antwort: ":"")+Q.sol,g);
+  if(Q.repeat){await wait(500,g);await say("Sprich nach: "+Q.repeat,g);await wait(2500,g)}
+  if(!heard){if(P().see){$("rate").hidden=false;st.pending=q}else addXP(3,"mitgemacht")}
+  await announce(g);await wait(2200,g);$("rate").hidden=true;st.pending=null}
+
+// Frage und Lösung je nach Richtung
+function qa(q){const c=q.c,p=c[6]||[],pr=p[2]?"Aussprache: "+p[2]:"",abs=D.filter(o=>o[6]&&o[6][0]&&o[6][1]);
+  switch(q.dir){
+  case"t2d":return{big:c[1],small:"Was bedeutet das?",ask:`Was ist ${c[1]}?`,sol:`${c[1]} ist ${c[3]}.`,solBig:c[1],solTxt:cap(c[3]),pron:pr,opt:o=>cap(o[3]),pool:near()};
+  case"d2t":return{big:"?",small:cap(c[3]),ask:`Wie heißt ${c[3]}?`,sol:`Das ist: ${c[1]}.`+(p[2]?` Gesprochen: ${p[2]}.`:""),solBig:c[1],solTxt:cap(c[3]),pron:pr,opt:o=>o[1],pool:near()};
+  case"a2f":return{big:p[0],small:"Wofür steht das?",ask:`Wofür steht ${p[0]}?`,sol:`${p[0]} steht für ${p[1]}. Gesprochen: ${p[2]}. ${p[3]}`,solBig:p[0],solTxt:`${p[1]}: ${c[3]}. ${p[3]}`,pron:pr,repeat:p[2],opt:o=>o[6][1],pool:abs};
+  case"f2a":return{big:"?",small:p[1],ask:`Wie lautet die Abkürzung für ${p[1]}?`,sol:`Die Abkürzung ist ${p[0]}, gesprochen ${p[2]}. ${p[3]}`,solBig:p[0],solTxt:`${p[1]}: ${c[3]}. ${p[3]}`,pron:pr,repeat:p[2],opt:o=>o[6][0],pool:abs};
+  default:return{big:"Abwägen",small:c[0],ask:c[0],sol:c[1],solBig:"Abwägen",solTxt:c[1],pron:""}}}
+
+// Spracherkennung im Hörmodus (klappt, wenn die Seite direkt im Browser offen ist; im Claude-Rahmen ist das Mikrofon dafür gesperrt)
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function listen(ms,g){return new Promise(res=>{if(!P().speak||!SR||st.srOff)return res(null);let r,txt="",done=false;
+  const fin=()=>{if(done)return;done=true;clearTimeout(to);clearInterval(iv);try{r.stop()}catch(e){}res(txt||null)};
+  const to=setTimeout(fin,ms),iv=setInterval(()=>{if(g!==st.gen)fin()},150);
+  try{r=new SR();r.lang="de-DE";r.interimResults=true;r.continuous=true;
+    r.onresult=e=>{txt=[...e.results].map(x=>x[0].transcript).join(" ");$("sHeard").textContent="Gehört: "+txt;if([...e.results].some(x=>x.isFinal))setTimeout(fin,700)};
+    r.onerror=e=>{if(/not-allowed|service-not-allowed|audio-capture/.test(e.error))st.srOff=true;fin()};r.onend=fin;r.start()}catch(e){st.srOff=true;fin()}})}
+const norm=s=>s.toLowerCase().replace(/ß/g,"ss").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+const STOP=new Set("eine einer eines einem einen der die das den dem des und oder mit fuer von zum zur auf aus ist sind wie etwa beispiel man wird sich bei meist oft nach zwischen damit dass also alle allem".split(" "));
+function judge(c,dir,heard){const h=" "+norm(heard)+" ",p=c[6]||[],flat=s=>norm(s).replace(/ /g,"");
+  if(dir=="f2a")return[p[0],p[2]].some(a=>a&&flat(a)&&flat(heard).includes(flat(a)));
+  if(dir=="a2f"){const w=norm(p[1]).split(" ").filter(x=>x.length>3);return w.length>0&&w.filter(x=>h.includes(x.slice(0,5))).length>=Math.ceil(w.length/2)}
+  if(dir=="d2t")return[c[1],...c[2]].some(a=>norm(a)&&h.includes(norm(a)));
+  const kw=norm(c[3]+" "+c[2].join(" ")).split(" ").filter(w=>w.length>4&&!STOP.has(w));
+  return kw.some(w=>h.includes(w.slice(0,Math.max(5,w.length-2))))}
+async function run(){const g=++st.gen;st.run=true;setPlay();keepAwake(true);
+  if(st.i===0)await intro(g);
+  while(g===st.gen){if(st.i>=st.queue.length){
+      if(st.mode=="learn")PR.pod++;const sum=st.mode=="learn"?(checkBadges(),saveP(),"Das waren alle Begriffe. Super gemacht! Wenn du magst, wechsle jetzt ins Quiz."):roundEnd();
+      show("Geschafft!",sum);await say(sum,g);await announce(g);
+      if(g!==st.gen)return;if(!st.loop){stop();show("Fertig!","Tippe auf Start für eine neue Runde.");st.i=0;return}
+      build();await say(st.mode=="learn"?"Ich fange von vorne an.":"Nächste Runde.",g);await intro(g);continue}
+    await step(g);if(g!==st.gen)return;st.i++;persist()}}
+
+// ---------- Lese- und Tippmodus ----------
+function readCard(){const q=st.queue[st.i],c=q.c;if(q.dir=="cmpl"){show("Abwägen: "+c[0],c[1]);const g=++st.gen;say(c[0]+" "+c[1],g);return}
+  const pr=c[6]||[];show(c[1],c[4]+(pr[0]&&pr[1]?` Abkürzung: ${pr[0]} = ${pr[1]}.`:"")+(pr[3]?" "+pr[3]:""),pr[2]?"Aussprache: "+pr[2]:"");const g=++st.gen;if(!st.readSeen)st.readSeen=new Set();
+  if(!st.readSeen.has(c[1])){st.readSeen.add(c[1]);addXP(2,"gelesen");if(st.readSeen.size>=st.queue.length){PR.pod++;checkBadges();saveP()}}
+  (async()=>{await say(`${c[1]}. ${c[4]}`+(pr[2]?` Gesprochen: ${pr[2]}.`:""),g);await announce(g)})()}
+function mcCard(){const q=st.queue[st.i];delete $("mc").dataset.lock;if(!q){const sum=roundEnd();show("Runde geschafft!",sum+" Tippe auf Start für die nächste Runde.");$("mc").className="";st.i=0;st.queue=[];setPlay();const g=++st.gen;(async()=>{await say(sum,g);await announce(g)})();return}
+  const c=q.c,Q=qa(q);show(Q.big,Q.small);$("mc").className="on";
+  if(q.dir=="cmp"){$("mc").innerHTML='<button data-show="1">Antwort zeigen</button>';st.pending=q}
+  else{const pl=Q.pool.filter(d=>d!==c&&Q.opt(d)!==Q.opt(c)),opts=shuffle([c,...shuffle(pl.filter(d=>d[0]==c[0])).concat(shuffle(pl.filter(d=>d[0]!=c[0]))).slice(0,3)]);
+    $("mc").innerHTML=opts.map(o=>`<button data-i="${D.indexOf(o)}">${esc(Q.opt(o))}</button>`).join("")}
+  const g=++st.gen;say(Q.ask,g)}
+$("mc").onclick=e=>{const b=e.target.closest("button");if(!b||$("mc").dataset.lock)return;const q=st.queue[st.i],Q=qa(q);
+  if(b.dataset.show){show(Q.solBig,Q.solTxt);$("mc").innerHTML="";$("rate").hidden=false;st.pending=q;const g=++st.gen;say(Q.sol,g);return}
+  const ok=D[+b.dataset.i]===q.c;
+  $("mc").dataset.lock=1;b.classList.add(ok?"ok":"no");if(!ok){$("mc").querySelector(`[data-i="${D.indexOf(q.c)}"]`).classList.add("ok");st.queue.push({c:q.c,dir:q.dir})}
+  ok?beepOk():beepNo();grade(q.c,ok);const g=++st.gen;show(Q.solBig,Q.solTxt,ok?"Richtig! "+Q.pron:"Nicht ganz, die richtige Antwort ist grün markiert. "+Q.pron);
+  (async()=>{await say(ok?"Richtig! "+(Q.repeat?"Gesprochen: "+Q.repeat:""):"Nicht ganz. "+Q.sol,g);await announce(g);await wait(ok?900:1800,g);delete $("mc").dataset.lock;if(g===st.gen){st.i++;mcCard()}})()};
+function cmpRated(){if(tapMode()&&st.queue[st.i]&&st.queue[st.i].dir=="cmp"){st.i++;setTimeout(mcCard,500)}}
+
+// ---------- Steuerung ----------
+function stop(){st.gen++;st.run=false;hush();keepAwake(false);setPlay()}
+function setPlay(){$("playL").textContent=st.run?"Pause":(st.i>0?"Weiter­hören":"Start");
+  $("ico").innerHTML=st.run?'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>':'<path d="M7 4v16l13-8z"/>'}
+const tapMode=()=>!audioLoop();
+$("play").onclick=()=>{tone(1,1,"sine",.0001);if(!P().hear&&!P().see)return;
+  if(tapMode()){if(!st.queue.length)build();st.mode=="learn"?readCard():mcCard();return}
+  if(!synth&&!T){show("Kein Ton","Dein Browser unterstützt keine Sprachausgabe. Probiere Chrome oder Safari.");return}
+  if(st.run)return stop();if(!st.queue.length)build();
+  if(synth){try{synth.cancel();const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.lang="de-DE";synth.speak(u)}catch(e){}}
+  run()};
+const jump=d=>{if(!st.queue.length)build();const was=st.run;stop();delete $("mc").dataset.lock;st.i=Math.max(0,Math.min(st.queue.length-1,st.i+d));persist();
+  if(tapMode())return st.mode=="learn"?readCard():mcCard();const c=st.queue[st.i].c;c.length==3?show("Abwägen",c[0]):show(c[1],c[3]);if(was)run()};
+$("next").onclick=()=>jump(1);$("prev").onclick=()=>jump(-1);
+$("gotIt").onclick=()=>{if(st.pending)grade(st.pending.c,true);$("rate").hidden=true;st.pending=null;beepOk();cmpRated()};
+$("again").onclick=()=>{if(st.pending){grade(st.pending.c,false);st.queue.push({c:st.pending.c,dir:st.pending.dir})}$("rate").hidden=true;st.pending=null;tone(330,150);cmpRated()};
+document.querySelectorAll(".modes button").forEach(b=>b.onclick=()=>{stop();setMode(b.dataset.m);resetView();applyProf()});
+$("rateIn").oninput=e=>{st.rate=+e.target.value;$("rateV").textContent=fmt(st.rate);save()};
+$("pauseIn").oninput=e=>{st.pause=+e.target.value;$("pauseV").textContent=st.pause;save()};
+$("loopIn").onchange=e=>{st.loop=e.target.checked;save()};
+$("allIn").onchange=e=>{st.allStages=e.target.checked;stop();resetView()};
+$("cats").onchange=e=>{const k=e.target.dataset.c;if(!k)return;e.target.checked?st.cats.add(k):st.cats.delete(k);if(!st.cats.size){st.cats.add(k);e.target.checked=true}save();stop();resetView()};
+
+// ---------- KI-Übung ----------
+const SCHEMA='{"theme":"light|dark","accent":"#rrggbb","header":{"title":"...","items":["Link"],"hamburger":false} oder null,"sidebar":{"side":"left|right","items":["..."]} oder null,"breadcrumb":["..."] oder null,"hero":{"title":"...","subtitle":"..."} oder null,"tabs":["..."] oder null,"sections":[{"title":"...","type":"grid|table|accordion|text","columns":1-4,"text":"nur bei text","items":[{"kind":"card|tile|button|toggle|slider|chip|input","label":"...","text":"optional","badge":"optional"}]}],"footer":"..." oder null,"modal":{"title":"...","text":"..."} oder null,"toast":"..." oder null}';
+const TERMS=()=>D.map(d=>d[1]).join(", ");
+const TOPICS=["Wohnzimmer-Übersicht","Energie und Strom","Garten und Bewässerung","Sicherheit und Kameras","Heizung","Musik im ganzen Haus","Wetter-Startseite","Geräteliste mit Batteriestand","Küche","Kinderzimmer","Automationen verwalten","Einstellungsseite"];
+const ex={kind:null,task:null,layout:null};
+async function askAI(prompt){const r=await AI(prompt,{modelTier:"default"});const m=(r.text||"").match(/\{[\s\S]*\}/);if(!m)throw{code:"parse"};return JSON.parse(m[0])}
+function aiErr(e,g){const t=e&&e.code=="rate_limited"?"Kurz zu viele Anfragen. Warte einen Moment und versuch es dann nochmal.":e&&e.code=="not_granted"?"Die KI-Übung ist ausgeschaltet. Du kannst sie in den Einstellungen der Seite erlauben.":"Das hat nicht geklappt. Tippe die Übung nochmal an.";$("fb").textContent=t;say(t,g)}
+function flagEx(k){["pW","pL","pD"].forEach(id=>$(id).setAttribute("aria-pressed",$(id).dataset.x==k))}
+async function newTask(kind){if(!AI){$("fb").textContent="Die KI-Übung funktioniert nur, wenn die Seite in der Claude-App oder auf claude.ai geöffnet ist.";return}
+  stop();const g=++st.gen;ex.kind=kind;ex.task=null;flagEx(kind);$("ansIn").value="";$("wf").innerHTML="";
+  if(kind=="draw"){const t="Beschreibe mir eine Seite, so wie du sie gern hättest. Benutze möglichst viele Fachbegriffe. Ich zeichne sie dann.";$("fb").textContent=t;show("Ich zeichne","Beschreibe deine Wunschseite.");say(t,g);return}
+  $("fb").textContent="Ich denke mir eine Seite aus …";show(MODE.ai,"Einen Moment …");
+  const topic=TOPICS[Math.floor(Math.random()*TOPICS.length)];
+  try{const r=await askAI(`Du erstellst Übungsaufgaben für einen deutschsprachigen Anfänger, der Fachbegriffe für Webdesign lernt, um sein Home-Assistant-Dashboard zu beschreiben. Erfinde eine realistische, abwechslungsreiche Seite zum Thema „${topic}“. Nutze 4 bis 7 Elemente, wähle aus diesen Begriffen: ${TERMS()}. Antworte NUR mit JSON in dieser Form: {"layout": ${SCHEMA}, "laien": "Beschreibung der Seite in Alltagssprache OHNE jeden Fachbegriff, 3 bis 5 kurze Sätze zum Vorlesen, zum Beispiel ‚oben ein breiter Streifen über die ganze Breite mit dem Namen‘", "begriffe": ["die 4 bis 7 Fachbegriffe, die eine gute Beschreibung enthalten sollte"]}. Texte auf Deutsch, kurz.`);
+    if(g!==st.gen)return;ex.task=r;ex.layout=r.layout;
+    if(kind=="see"){$("wf").innerHTML=render(r.layout);const t="Was siehst du hier? Beschreibe die Seite mit Fachbegriffen: Aufbau, Bausteine und Aussehen.";$("fb").textContent=t;show("Was siehst du hier?","Beschreibe die Zeichnung unten.");say(t,g)}
+    else{const t="Hier ist eine Seite in Alltagssprache: "+r.laien;$("fb").textContent=t+"\n\nWie sagt man das mit Fachbegriffen?";show("Übersetze","Sag es mit Fachbegriffen.");
+      await say(t,g);if(g!==st.gen)return;beepAsk();await say(P().speak&&DI?"Wie sagt ein Profi das? Tippe aufs Mikrofon und antworte.":"Wie sagt ein Profi das? Tippe deine Antwort.",g)}
+  }catch(e){if(g===st.gen)aiErr(e,g)}}
+async function check(){const ans=$("ansIn").value.trim();if(!ans||!AI)return;if(dictOn)await stopDict(false);
+  const g=++st.gen;hush();$("fb").textContent="Ich schaue mir deine Antwort an …";
+  try{if(ex.kind=="draw"){
+      const r=await askAI(`Ein deutschsprachiger Anfänger lernt Webdesign-Fachbegriffe und beschreibt eine Seite: """${ans}""". Setze seine Beschreibung möglichst genau als Layout um. Was er nicht sagt, ergänzt du schlicht. Antworte NUR mit JSON: {"layout": ${SCHEMA}, "verstanden": "2 bis 3 Sätze in Du-Form: so habe ich dich verstanden, mit den richtigen Fachbegriffen", "tipp": "1 bis 2 Sätze: welche Begriffe er richtig benutzt hat und welche Fachbegriffe seine Beschreibung noch genauer gemacht hätten. Ermutigend, ohne Markdown."}`);
+      if(g!==st.gen)return;$("wf").innerHTML=render(r.layout);addXP(20,"gezeichnet");const t=`${r.verstanden} ${r.tipp}`;$("fb").textContent=t;show("So sieht's aus","Deine Beschreibung als Zeichnung.");await say(t,g)}
+    else{if(!ex.task){$("fb").textContent="Tippe zuerst eine Übung an.";return}
+      const r=await askAI(`Du bist ein freundlicher Trainer für Webdesign-Fachbegriffe und sprichst Deutsch in Du-Form. Die Aufgabe war, diese Seite mit Fachbegriffen zu beschreiben: ${JSON.stringify(ex.layout)}. Erwartete Begriffe: ${(ex.task.begriffe||[]).join(", ")}. Die Antwort des Lernenden (eventuell per Spracheingabe, also mit Erkennungsfehlern): """${ans}""". Bewerte, ob er die Fachbegriffe richtig benutzt. Antworte NUR mit JSON: {"punkte": 0 bis 10, "feedback": "2 bis 4 gesprochene Sätze: was gut war, welcher Begriff fehlte oder falsch war, ermutigend, ohne Markdown", "muster": "eine Musterbeschreibung mit Fachbegriffen in 2 bis 4 Sätzen"}`);
+      if(g!==st.gen)return;const pts=Math.max(0,Math.min(10,+r.punkte||0));pts>=6?beepOk():beepNo();PR.aiBest=Math.max(PR.aiBest,pts);addXP(pts*5,"KI-Übung");
+      const t=`${pts} von 10 Punkten. ${r.feedback} So könnte man es sagen: ${r.muster}`;$("fb").textContent=t;show(`${pts} von 10`,"Feedback unten.");
+      if(ex.kind=="lay"&&P().see)$("wf").innerHTML=render(ex.layout);
+      await say(t,g);await announce(g);if(g===st.gen)await say(P().see?"Tippe für die nächste Aufgabe einfach wieder auf die Übung.":"Für die nächste Aufgabe tippe wieder auf Übersetze in Fachsprache.",g)}
+  }catch(e){if(g===st.gen)aiErr(e,g)}}
+$("pW").onclick=()=>newTask("see");$("pL").onclick=()=>newTask("lay");$("pD").onclick=()=>newTask("draw");$("send").onclick=check;
+
+// Diktat
+let dictOn=false,base="",silence;
+function wireDict(){if(!DI)return;
+  DI.onPartial(({text})=>{$("ansIn").value=(base+" "+text).trim();$("sHeard").textContent="Gehört: "+text});
+  DI.onFinal(({text})=>{base=(base+" "+text).trim();$("ansIn").value=base;clearTimeout(silence);if(!P().see)silence=setTimeout(()=>stopDict(true),3500)});
+  DI.onState(({state})=>{dictOn=state=="listening";$("mic").classList.toggle("on",dictOn);$("mic").textContent=dictOn?"Zuhören … tippen zum Beenden":"Sprechen"})}
+async function stopDict(submit){clearTimeout(silence);try{await DI.stop()}catch(e){}dictOn=false;if(submit)check()}
+$("mic").onclick=()=>{if(!DI)return;if(dictOn){stopDict(true);return}
+  st.gen++;hush();base=$("ansIn").value.trim();
+  DI.start().catch(e=>{$("mic").hidden=e&&e.code=="not_granted";$("fb").textContent=e&&e.code=="not_granted"?"Das Mikrofon ist nicht erlaubt. Tippe deine Antwort stattdessen.":"Das Mikrofon hat nicht gestartet. Tippe nochmal."})};
+
+// Zeichnen
+function item(it){const l=esc(it.label),b=it.badge?`<em class="wb">${esc(it.badge)}</em>`:"";
+  switch(it.kind){case"button":return`<span class="wbtn">${l}</span>`;case"toggle":return`<div class="wcard">${l}<span class="wtg"></span>${b}</div>`;
+    case"slider":return`<div class="wcard">${l}<span class="wsl"><i></i></span></div>`;case"chip":return`<span class="wchip">${l}</span>`;
+    case"input":return`<span class="win">${l}</span>`;case"tile":return`<div class="wtile">${l}${b}</div>`;
+    default:return`<div class="wcard"><b>${l}</b>${it.text?`<small>${esc(it.text)}</small>`:""}${b}</div>`}}
+function section(s){const t=s.title?`<h4>${esc(s.title)}</h4>`:"",its=(Array.isArray(s.items)?s.items:[]).slice(0,12);
+  if(s.type=="table")return`<div class="wsec">${t}<table class="wtab">${its.map(i=>`<tr><td>${esc(i.label)}</td><td>${esc(i.text||i.badge||"")}</td></tr>`).join("")}</table></div>`;
+  if(s.type=="accordion")return`<div class="wsec">${t}${its.map((i,n)=>`<div class="wacc">${n?"+":"−"} ${esc(i.label)}${n?"":`<small style="display:block;opacity:.7">${esc(i.text||"")}</small>`}</div>`).join("")}</div>`;
+  if(s.type=="text")return`<div class="wsec">${t}<p style="margin:0">${esc(s.text||"")}</p></div>`;
+  const c=Math.max(1,Math.min(4,parseInt(s.columns)||3));return`<div class="wsec">${t}<div class="wgrid" style="grid-template-columns:repeat(${c},minmax(0,1fr))">${its.map(item).join("")}</div></div>`}
+function render(L){if(!L||typeof L!="object")return"";const arr=a=>Array.isArray(a)?a:[];
+  const acc=/^#[0-9a-f]{6}$/i.test(L.accent||"")?L.accent:"#ff8a1f",h=L.header,sb=L.sidebar;
+  const hd=h?`<div class="whd"><b>${h.hamburger?"☰ ":""}${esc(h.title)}</b><span>${arr(h.items).slice(0,5).map(x=>`<i>${esc(x)}</i>`).join("")}</span></div>`:"";
+  const side=sb?`<div class="wsb">${arr(sb.items).slice(0,8).map(x=>`<div>${esc(x)}</div>`).join("")}</div>`:"";
+  const bc=arr(L.breadcrumb).length?`<div class="wbc">${L.breadcrumb.map(esc).join(" › ")}</div>`:"";
+  const hero=L.hero?`<div class="whero"><b>${esc(L.hero.title)}</b>${esc(L.hero.subtitle)}</div>`:"";
+  const tabs=arr(L.tabs).length?`<div class="wtabs">${L.tabs.slice(0,5).map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:"";
+  const ft=L.footer?`<div class="wft">${esc(L.footer)}</div>`:"";
+  const md=L.modal?`<div class="wmod"><div><b>${esc(L.modal.title)}</b><p style="margin:6px 0">${esc(L.modal.text)}</p><span class="wbtn">OK</span></div></div>`:"";
+  const ts=L.toast?`<div class="wtoast">${esc(L.toast)}</div>`:"";
+  return`<div class="wf ${L.theme=="dark"?"dk":""}" style="--wa:${acc}">${hd}<div class="wmain ${sb&&sb.side=="right"?"r":""}">${side}<div class="wcont">${bc}${hero}${tabs}${arr(L.sections).slice(0,5).map(section).join("")}</div></div>${ft}${md}${ts}</div>`}
+
+// ---------- Eigene Lernthemen ----------
+function parseDeck(txt){txt=txt.trim();if(!txt)throw"Das Feld ist leer.";
+  if(txt[0]=="{"){const j=JSON.parse(txt);if(!j.title||!Array.isArray(j.cards))throw"Im JSON fehlen title oder cards.";
+    return{id:"u"+Date.now(),title:String(j.title),cats:j.cats&&typeof j.cats=="object"?j.cats:{},ai:false,cards:j.cards.map(c=>Array.isArray(c)?c:[c.group||"Allgemein",c.term,c.alts||[],c.short,c.long||c.short]).filter(c=>c[1]&&c[3])}}
+  const lines=txt.split(/\r?\n/).map(s=>s.trim()).filter(Boolean),title=lines.shift(),cats={},cards=[];
+  for(const l of lines){const p=l.split(/\s*[;\t]\s*/);if(p.length<2||!p[0]||!p[1])continue;const g=p[3]||"Allgemein";
+    let k=Object.keys(cats).find(x=>cats[x]==g);if(!k){k="G"+Object.keys(cats).length;cats[k]=g}cards.push([k,p[0],[],p[1],p[2]||p[1]])}
+  if(cards.length<2)throw"Ich brauche mindestens zwei Zeilen im Format Begriff ; Bedeutung.";return{id:"u"+Date.now(),title,cats,ai:false,cards}}
+const saveDecks=()=>{try{localStorage.setItem("dv-decks",JSON.stringify(DECKS.filter(d=>!BUILTIN.includes(d))))}catch(e){}};
+$("impBtn").onclick=()=>{try{const d=parseDeck($("impIn").value);DECKS.push(d);saveDecks();stop();loadDeck(d.id);resetView();applyProf();hud();$("impIn").value="";$("impNote").textContent=`„${d.title}“ mit ${d.cards.length} Begriffen gespeichert und ausgewählt.`}
+  catch(e){$("impNote").textContent=typeof e=="string"?e:"Das konnte ich nicht lesen: "+(e.message||e)}};
+$("delBtn").onclick=()=>{if(BUILTIN.includes(deck)){$("impNote").textContent="Das eingebaute Thema kann man nicht löschen.";return}
+  if($("delBtn").dataset.sure!="1"){$("delBtn").dataset.sure="1";$("delBtn").textContent="Wirklich löschen?";return}
+  delete $("delBtn").dataset.sure;$("delBtn").textContent="Aktuelles Thema löschen";DECKS=DECKS.filter(d=>d!==deck);saveDecks();stop();loadDeck(DECKS[0].id);resetView();applyProf();hud();$("impNote").textContent="Gelöscht."};
+$("deckIn").onchange=e=>{stop();loadDeck(e.target.value);resetView();applyProf();hud()};
+
+// ---------- Speichern: Gerät und Claude-Konto ----------
+var DB=null,UID=null,cloudT,cloudBusy=false,cloudDirty=false,booting=true;
+function snapshot(){return{ts:st.changed||0,PR,pos:{deck:deck.id,mode:st.mode,i:st.mode=="learn"?st.i:0},cfg:{rate:st.rate,pause:st.pause,loop:st.loop,cats:[...st.cats],prof:st.prof},decks:DECKS.filter(d=>!BUILTIN.includes(d))}}
+function persist(){if(booting||!deck)return;st.changed=Date.now();try{localStorage.setItem("dv-all",JSON.stringify(snapshot()))}catch(e){}clearTimeout(cloudT);cloudT=setTimeout(pushCloud,3000);clearTimeout(ghT);ghT=setTimeout(ghPush,5000)}
+const setSync=t=>{$("sync").textContent=t};
+async function pushCloud(){if(!DB||!UID)return;if(cloudBusy){cloudDirty=true;return}cloudBusy=true;
+  try{await DB.doc("data/users/"+UID+"/state").set(JSON.parse(JSON.stringify(snapshot())));setSync("Dein Fortschritt ist in deinem Claude-Konto gespeichert, auf allen Geräten gleich.")}
+  catch(e){setSync("Dein Fortschritt wird auf diesem Gerät gespeichert.")}
+  cloudBusy=false;if(cloudDirty){cloudDirty=false;pushCloud()}}
+function applyState(s){if(!s||typeof s!="object")return false;booting=true;stop();st.changed=s.ts||0;
+  if(s.PR)PR={xp:0,streak:0,day:"",best:0,badges:[],box:{},pod:0,rounds:0,aiBest:0,stage:{},...s.PR};
+  const c=s.cfg||{};if(c.rate)st.rate=c.rate;if(c.pause)st.pause=c.pause;if(typeof c.loop=="boolean")st.loop=c.loop;if(c.prof)st.prof=c.prof;if(Array.isArray(c.cats))st.cats=new Set(c.cats);
+  if(Array.isArray(s.decks))s.decks.forEach(d=>{if(d&&d.id&&Array.isArray(d.cards)&&!DECKS.some(x=>x.id==d.id))DECKS.push(d)});
+  $("rateIn").value=st.rate;$("pauseIn").value=st.pause;$("loopIn").checked=st.loop;$("rateV").textContent=fmt(st.rate);$("pauseV").textContent=st.pause;
+  const p=s.pos||{};loadDeck(p.deck||deck.id,true);setMode(p.mode&&MODE[p.mode]?p.mode:"learn");applyProf();if(!canMode(st.mode))setMode("learn");
+  st.queue=[];st.i=0;
+  if(st.mode=="learn"&&p.i>0){build();st.i=Math.min(p.i,st.queue.length-1);const q=st.queue[st.i];show(q.c.length==3?"Abwägen":q.c[1],"Hier hast du aufgehört. Tippe auf „Weiterhören“.")}
+  setPlay();hud();booting=false;return true}
+// Stand vom Gerät laden
+try{applyState(JSON.parse(localStorage.getItem("dv-all")||"null"))}catch(e){}
+booting=false;
+// Stand aus dem Konto laden
+Promise.all([use("db"),use("user")]).then(async([d,u])=>{if(!d||!u)return;let id=null;try{id=await u.id()}catch(e){}if(!id)return;DB=d;UID=id;
+  try{const snap=await Promise.race([DB.doc("data/users/"+UID+"/state").get(),new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),10000))]);
+    let local=0;try{local=(JSON.parse(localStorage.getItem("dv-all")||"{}").ts)||0}catch(e){}
+    const v=snap&&snap.exists?snap.data():null;
+    if(v&&v.ts>local&&!st.run){applyState(JSON.parse(JSON.stringify(v)));try{localStorage.setItem("dv-all",JSON.stringify(v))}catch(e){}setSync("Dein Fortschritt ist in deinem Claude-Konto gespeichert und wurde geladen.")}
+    else pushCloud()}catch(e){}});
+// ---------- Abgleich über GitHub (nur in der eigenen App, auf claude.ai gesperrt) ----------
+var ghT,GH=null,ghBusy=false;try{GH=JSON.parse(localStorage.getItem("dv-gh")||"null")}catch(e){}
+const inClaude=!!(window.claude&&claude.use);if(inClaude)$("ghBox").hidden=true;
+const ghNote=t=>{$("ghNote").textContent=t};
+async function gh(path,opt={}){const r=await fetch("https://api.github.com"+path,{...opt,headers:{"Authorization":"Bearer "+GH.token,"Accept":"application/vnd.github+json","Content-Type":"application/json"}});
+  if(!r.ok)throw{status:r.status};return r.json()}
+async function ghFind(){for(let pg=1;pg<=5;pg++){const l=await gh(`/gists?per_page=100&page=${pg}`);const f=l.find(g=>g.description=="lernradio-sync");if(f)return f.id;if(l.length<100)break}
+  const c=await gh("/gists",{method:"POST",body:JSON.stringify({description:"lernradio-sync",public:false,files:{"lernradio.json":{content:JSON.stringify(snapshot())}}})});return c.id}
+async function ghPull(){if(!GH||!GH.id||inClaude)return;try{const g=await gh("/gists/"+GH.id);const f=g.files&&g.files["lernradio.json"];if(!f)return;
+    let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url)).text();const v=JSON.parse(txt);
+    let local=0;try{local=(JSON.parse(localStorage.getItem("dv-all")||"{}").ts)||0}catch(e){}
+    if(v&&v.ts>local&&!st.run){applyState(v);try{localStorage.setItem("dv-all",JSON.stringify(v))}catch(e){}ghNote("Abgeglichen: neuerer Stand von einem anderen Gerät geladen.")}
+    else ghNote("Verbunden. Dein Stand wird automatisch abgeglichen.")}
+  catch(e){ghNote(e&&e.status==401?"Der Schlüssel ist ungültig oder abgelaufen.":"Gerade kein Abgleich möglich, vermutlich offline. Ich versuche es später wieder.")}}
+async function ghPush(){if(!GH||!GH.id||inClaude||ghBusy)return;ghBusy=true;
+  try{await gh("/gists/"+GH.id,{method:"PATCH",body:JSON.stringify({files:{"lernradio.json":{content:JSON.stringify(snapshot())}}})});ghNote("Abgeglichen um "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+".");setSync("Dein Fortschritt wird über GitHub auf allen Geräten abgeglichen.")}
+  catch(e){ghNote(e&&e.status==401?"Der Schlüssel ist ungültig oder abgelaufen.":"Gerade kein Abgleich möglich. Ich versuche es beim nächsten Fortschritt wieder.")}
+  ghBusy=false}
+$("ghOn").onclick=async()=>{const t=$("ghIn").value.trim();if(!t){ghNote("Bitte zuerst den Schlüssel einfügen.");return}GH={token:t};ghNote("Verbinde …");
+  try{GH.id=await ghFind();localStorage.setItem("dv-gh",JSON.stringify(GH));$("ghIn").value="";await ghPull()}
+  catch(e){GH=null;ghNote(e&&e.status==401?"Der Schlüssel ist ungültig. Er braucht das Recht „gist“.":"Verbinden hat nicht geklappt. Bist du online?")}};
+$("ghOff").onclick=()=>{GH=null;try{localStorage.removeItem("dv-gh")}catch(e){}ghNote("Getrennt. Dein Stand bleibt auf diesem Gerät und in GitHub erhalten.")};
+if(GH&&!inClaude){setSync("Dein Fortschritt wird über GitHub auf allen Geräten abgeglichen.");ghPull()}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible")ghPull()});
+
+$("codeOut").onclick=()=>{const t=btoa(unescape(encodeURIComponent(JSON.stringify(snapshot()))));$("codeIn").value=t;
+  try{navigator.clipboard.writeText(t).then(()=>$("codeNote").textContent="Kopiert. Füge den Code auf dem anderen Gerät hier ein.",()=>$("codeNote").textContent="Code markieren und selbst kopieren.")}catch(e){$("codeNote").textContent="Code markieren und selbst kopieren."}};
+$("codeLoad").onclick=()=>{try{const s=JSON.parse(decodeURIComponent(escape(atob($("codeIn").value.trim()))));applyState(s);persist();$("codeNote").textContent="Fortschritt geladen."}catch(e){$("codeNote").textContent="Der Code ist ungültig."}};
+
+applyProf();if(!st.queue.length)setMode(st.mode);hud();
+}
+</script>
+<script>if("serviceWorker" in navigator&&location.protocol=="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body>
+</html>
